@@ -117,10 +117,20 @@
   .tab:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
   .view { display:flex; flex-direction:column; flex:1; min-height:0; }
   .pad { margin:12px 16px 4px; }
-  .map-search { position:absolute; top:14px; left:56px; right:14px; max-width:520px; z-index:900; display:flex; gap:6px; }
-  .map-search input { flex:1; min-width:0; padding:9px 12px; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font:inherit; font-size:13px; box-shadow:0 2px 8px rgba(0,0,0,.18); }
-  .map-search button { padding:0 14px; border:none; border-radius:8px; background:var(--accent-ink); color:#fff; font-weight:600; font-size:12.5px; box-shadow:0 2px 8px rgba(0,0,0,.18); }
+  .map-search { position:absolute; top:14px; left:56px; right:14px; max-width:520px; z-index:900; }
+  .ms-row { display:flex; gap:6px; }
+  .ms-row input { flex:1; min-width:0; padding:9px 12px; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font:inherit; font-size:13px; box-shadow:0 2px 8px rgba(0,0,0,.18); }
+  .ms-row button { padding:0 14px; border:none; border-radius:8px; background:var(--accent-ink); color:#fff; font-weight:600; font-size:12.5px; box-shadow:0 2px 8px rgba(0,0,0,.18); }
   .coord-readout { position:absolute; right:10px; bottom:24px; z-index:900; background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:3px 8px; font-size:11px; pointer-events:none; }
+  .results { margin-top:6px; background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:10px; box-shadow:0 4px 14px rgba(0,0,0,.22); max-height:50vh; overflow-y:auto; text-align:left; }
+  .hint-results { flex-basis:100%; width:100%; }
+  .res-head { display:flex; justify-content:space-between; align-items:center; padding:7px 12px; font-size:11px; font-weight:600; color:var(--ink-dim); border-bottom:1px solid var(--line); }
+  .results .res-x { border:none; background:none; color:var(--ink-dim); font-size:17px; line-height:1; padding:0 2px; }
+  .res-note { padding:7px 12px; font-size:11.5px; color:var(--revision); background:var(--revision-bg); }
+  .results .res { display:block; width:100%; text-align:left; border:none; border-bottom:1px solid var(--line); border-radius:0; background:none; color:var(--ink); padding:9px 12px; font:inherit; font-size:12.5px; }
+  .results .res:hover, .results .res.on { background:var(--surface-2); }
+  .res span { display:block; margin-top:2px; font-size:11.5px; color:var(--ink-dim); }
+  .res-link { display:block; padding:9px 12px; font-size:12px; color:var(--accent); font-weight:500; }
   .dot.consulta { background:#1a73e8; }
   .desc { white-space:pre-line; }
   .online { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--resuelta); margin-right:6px; }
@@ -198,14 +208,18 @@
   <div class="map-wrap">
     <div id="map"></div>
     <div class="map-search" id="mapSearch">
-      <input id="msInput" type="search" placeholder="Buscar lugar o coordenadas (ej. 14.6349, -90.5069)" autocomplete="off">
-      <button id="msBtn">Buscar</button>
+      <div class="ms-row">
+        <input id="msInput" type="search" placeholder="Buscar lugar, coordenadas o enlace de Google Maps" autocomplete="off">
+        <button id="msBtn">Buscar</button>
+      </div>
+      <div class="results" id="msResults" hidden></div>
     </div>
     <div class="coord-readout mono" id="coordReadout" hidden></div>
     <div class="hint" id="hint" hidden><span id="hintText">Toca el mapa para fijar la ubicación</span>
       <input id="geoInput" type="search" placeholder="Buscar lugar (ej. centro comercial)…" autocomplete="off">
       <button id="geoBtn">Ir</button>
       <button id="hintCancel">Cancelar</button>
+      <div class="results hint-results" id="geoResults" hidden></div>
     </div>
   </div>
 </div>
@@ -362,7 +376,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 // ============================================================
-// CONFIGURACIÓN 
+// CONFIGURACIÓN
 // ============================================================
 const SUPABASE_URL = 'https://ivstasvfatnybsfszrcw.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml2c3Rhc3ZmYXRueWJzZnN6cmN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNzQ5MjYsImV4cCI6MjEwNTc1MDkyNn0.cq2OVXpgkeFVaIwWd30nE-xqc-M37x-dJTbVO-oZDMU';
@@ -447,7 +461,7 @@ const dotIcon = (cls) => L.divIcon({ className: '', html: `<div class="dot ${cls
 const PICK_MODAL = { form: 'zoneModal', tiendaForm: 'tiendaModal' };   // formularios que se ocultan mientras eliges el punto
 
 map.on('click', async (e) => {
-  if (!pick) { marcarPunto(e.latlng.lat, e.latlng.lng); return; }   // como Google Maps: un clic muestra las coordenadas
+  if (!pick) { ocultarResultados(); marcarPunto(e.latlng.lat, e.latlng.lng); return; }   // como Google Maps: un clic muestra las coordenadas
   const p = pick;
   const lat = +e.latlng.lat.toFixed(6), lng = +e.latlng.lng.toFixed(6);
   if (p.type === 'zone') {
@@ -472,7 +486,7 @@ map.on('click', async (e) => {
 function startPicking(p, msg) {
   pick = p; $('hintText').textContent = msg || 'Toca el mapa para fijar la ubicación';
   if (PICK_MODAL[p.type]) $(PICK_MODAL[p.type]).hidden = true;
-  $('hint').hidden = false; $('mapSearch').hidden = true;
+  $('hint').hidden = false; $('mapSearch').hidden = true; ocultarResultados();
 }
 function stopPicking() {
   const p = pick; pick = null; $('hint').hidden = true; $('mapSearch').hidden = false;
@@ -643,7 +657,7 @@ $('addBtn').onclick = () => {
 };
 $('pickBtn').onclick = () => startPicking({ type: 'form' });
 $('hintCancel').onclick = stopPicking;
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pick) stopPicking(); });
+document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (pick) stopPicking(); ocultarResultados(); });
 $('zoneCancel').onclick = () => { $('zoneModal').hidden = true; if (tempMarker) { map.removeLayer(tempMarker); tempMarker = null; } };
 
 $('zoneSave').onclick = async () => {
@@ -934,11 +948,6 @@ $('cfgSave').onclick = guardarAjustes;
 // ---------- Buscar un lugar para ubicar (OpenStreetMap / Nominatim) ----------
 // Solo se usa cuando una persona pulsa "Ir" mientras ubica un punto (una búsqueda a la vez).
 let geoBusy = false;
-async function geocodificar(q) {
-  const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=gt&accept-language=es&q=' + encodeURIComponent(q));
-  const j = await r.json();
-  return j.length ? { lat: parseFloat(j[0].lat), lng: parseFloat(j[0].lon) } : null;
-}
 // Acepta "14.6349, -90.5069", "14.6349 -90.5069" o con coma decimal ("14,6349 -90,5069"). Pide decimales en ambos números.
 function parseCoordenadas(txt) {
   const m = String(txt).match(/^\s*(-?\d{1,3}[.,]\d+)\s*[,;\s]\s*(-?\d{1,3}[.,]\d+)\s*$/);
@@ -947,43 +956,138 @@ function parseCoordenadas(txt) {
   if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180)) return { ok: false, error: 'Esas coordenadas no son válidas: la latitud va de -90 a 90 y la longitud de -180 a 180. ¿Las invertiste?' };
   return { ok: true, lat, lng };
 }
-async function buscarLugar() {            // búsqueda mientras se ubica un punto
-  const q = $('geoInput').value.trim();
-  if (!q || geoBusy) return;
-  const c = parseCoordenadas(q);
-  if (c) { if (!c.ok) return toast(c.error); map.flyTo([c.lat, c.lng], 17); return; }
-  geoBusy = true; $('geoBtn').disabled = true;
+// Entiende enlaces de Google Maps y de OpenStreetMap que traen coordenadas (los enlaces cortos no se pueden leer).
+function coordsDeEnlace(txt) {
+  const t = String(txt).trim();
+  if (!/^https?:\/\//i.test(t)) return null;
+  let u = t; try { u = decodeURIComponent(t); } catch {}
+  const n = '(-?\\d{1,3}\\.\\d+)';
+  const m = u.match(new RegExp('!3d' + n + '!4d' + n))                                      // pin exacto de un lugar en Google Maps
+         || u.match(new RegExp('mlat=' + n + '.*?mlon=' + n, 'i'))                           // marcador exacto en OpenStreetMap
+         || u.match(new RegExp('@' + n + ',' + n))                                           // centro del mapa en Google Maps
+         || u.match(new RegExp('[?&](?:q|ll|query|destination|center)=' + n + '\\s*,\\s*' + n, 'i'))
+         || u.match(new RegExp('#map=\\d+/' + n + '/' + n));                                 // centro del mapa en OpenStreetMap
+  if (!m) return { ok: false, error: 'No encontré coordenadas en ese enlace. Si es un enlace corto (maps.app.goo.gl), ábrelo y copia sus coordenadas o el enlace largo de la barra de direcciones.' };
+  const lat = parseFloat(m[1]), lng = parseFloat(m[2]);
+  if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180)) return { ok: false, error: 'Las coordenadas de ese enlace no son válidas.' };
+  return { ok: true, lat, lng };
+}
+const interpretarEntrada = (q) => parseCoordenadas(q) || coordsDeEnlace(q);
+
+// ---------- Buscador de lugares ----------
+const BBOX_GT = [-92.25, 17.82, -88.2, 13.7];       // oeste, norte, este, sur
+// Se prefieren los resultados cercanos a lo que se está viendo en el mapa (no los restringe).
+function viewboxActual() {
+  try { if (map.getZoom() >= 10) { const b = map.getBounds(); return [b.getWest(), b.getNorth(), b.getEast(), b.getSouth()]; } } catch {}
+  return BBOX_GT;
+}
+// Arregla formas comunes de escribir lugares en Guatemala: "z10", "zona10", "Av.", "Cdad.", "Col."
+function normalizarConsulta(q) {
+  return String(q).replace(/\bz\.?\s*(\d{1,2})\b/gi, 'zona $1').replace(/\bzona(\d{1,2})\b/gi, 'zona $1')
+    .replace(/\bav\.?(?=\s)/gi, 'avenida').replace(/\bcdad\.?(?=\s)/gi, 'ciudad').replace(/\bcol\.(?=\s)/gi, 'colonia')
+    .replace(/\s+/g, ' ').trim();
+}
+// Las referencias ("frente a la catedral", "a 3 cuadras de Pollos Luisin, segundo anillo") no son lugares en el mapa:
+// se busca solo el sitio que se menciona ("catedral", "Pollos Luisin").
+const REL = /^\s*(?:al\s+|a\s+un\s+)?(?:frente|enfrente|detr[aá]s|cerca|junto|lado|contiguo|diagonal|costado(?:\s+(?:norte|sur|este|oeste))?|esquina|a\s+(?:\d+|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\s+(?:cuadras?|metros?|mts?|kil[oó]metros?|km|calles?))\s*(?:de|del|a|al)?\s+/i;
+function soloReferencia(q) {
+  const m = String(q).match(REL);
+  if (!m) return null;
+  const r = String(q).slice(m[0].length).split(',')[0].replace(/^(?:la|el|los|las)\s+/i, '').trim();
+  return r.length >= 3 ? r : null;
+}
+// Consultas a probar, de la más completa a la más simple (se detiene en la primera que da resultados)
+function variantesBusqueda(q) {
+  const base = normalizarConsulta(q), out = [base];
+  const ref = soloReferencia(base);
+  if (ref && !out.includes(ref)) out.push(ref);
+  const antesComa = (ref || base).split(',')[0].trim();
+  if (antesComa.length >= 3 && !out.includes(antesComa)) out.push(antesComa);
+  return out.slice(0, 3);
+}
+async function geocodificarVarios(q) {
+  const vb = viewboxActual().join(',');
+  const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&dedupe=1&countrycodes=gt&accept-language=es&viewbox=' + vb + '&q=' + encodeURIComponent(q));
+  const j = await r.json();
+  return j.map((x) => {
+    const partes = String(x.display_name || '').split(',').map((t) => t.trim()).filter(Boolean);
+    return { tipo: '', titulo: partes[0] || x.name || 'Lugar encontrado', detalle: partes.slice(1, 4).join(', '), lat: parseFloat(x.lat), lng: parseFloat(x.lon) };
+  }).filter((x) => Number.isFinite(x.lat) && Number.isFinite(x.lng));
+}
+// Resultados propios: zonas y tiendas del sistema que coinciden (precisos y sin depender de internet)
+function buscarLocal(q) {
+  const claves = [q, soloReferencia(q)].filter(Boolean).map(quitarTildes).filter((x) => x.length >= 2);
+  const coincide = (txt) => { const t = quitarTildes(txt); return claves.some((c) => t.includes(c)); };
+  const out = [];
+  zones.filter(placed).forEach((z) => { if (coincide([z.lugar, z.referencia, z.departamento].join(' '))) out.push({ tipo: 'Zona afectada', titulo: z.lugar, detalle: [z.referencia, z.departamento].filter(Boolean).join(' · '), lat: z.lat, lng: z.lng }); });
+  if (pestanaVisible('tiendas')) tiendas.filter(placed).forEach((t) => { if (coincide([t.nombre, t.direccion, t.departamento].join(' '))) out.push({ tipo: 'Tienda', titulo: t.nombre, detalle: [t.direccion, t.departamento].filter(Boolean).join(' · '), lat: t.lat, lng: t.lng }); });
+  return out.slice(0, 5);
+}
+function ocultarResultados() { ['msResults', 'geoResults'].forEach((id) => { $(id).hidden = true; }); }
+function mostrarResultados(box, items, q, nota, alElegir) {
+  const gm = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q + ', Guatemala');
+  const el = $(box);
+  el.innerHTML = `<div class="res-head"><span>${items.length ? 'Resultados · elige el correcto' : 'Sin resultados'}</span><button class="res-x" data-close="1" aria-label="Cerrar">&times;</button></div>`
+    + (nota ? `<div class="res-note">${esc(nota)}</div>` : '')
+    + items.map((r, i) => `<button class="res${i === 0 ? ' on' : ''}" data-i="${i}"><b>${esc(r.titulo)}</b><span>${r.tipo ? `<i class="tag">${esc(r.tipo)}</i> ` : ''}${esc(r.detalle || '')}</span></button>`).join('')
+    + `<a class="res-link" href="${esc(gm)}" target="_blank" rel="noopener noreferrer">¿No está? Búscalo en Google Maps ↗ y pega aquí sus coordenadas o su enlace</a>`;
+  el.hidden = false;
+  el.onclick = (e) => {
+    if (e.target.closest('[data-close]')) { el.hidden = true; return; }
+    const b = e.target.closest('[data-i]'); if (!b) return;
+    el.querySelectorAll?.('.res').forEach((x) => x.classList.remove('on')); b.classList?.add('on');
+    alElegir(items[Number(b.dataset.i)]);
+  };
+}
+function elegirResultado(r, marcar) { map.flyTo([r.lat, r.lng], 17); if (marcar) marcarPunto(r.lat, r.lng, r.titulo); }
+
+// Coordenadas o enlaces: al instante. Un nombre: primero el sistema (zonas y tiendas) y luego OpenStreetMap, con varios resultados para elegir.
+async function buscar(q, { box, marcar, btn }) {
+  const directo = interpretarEntrada(q);
+  if (directo) {
+    if (!directo.ok) return toast(directo.error);
+    $(box).hidden = true; map.flyTo([directo.lat, directo.lng], 17);
+    if (marcar) marcarPunto(directo.lat, directo.lng);
+    return;
+  }
+  if (geoBusy) return;
+  geoBusy = true; if (btn) $(btn).disabled = true;
   try {
-    const p = await geocodificar(q);
-    if (!p) toast('No encontré ese lugar. Prueba con el nombre del centro comercial o de la zona.');
-    else map.flyTo([p.lat, p.lng], 17);
-  } catch { toast('No se pudo buscar. Puede que tu red bloquee nominatim.openstreetmap.org; ubica el punto a mano.'); }
-  finally { setTimeout(() => { geoBusy = false; $('geoBtn').disabled = false; }, 1200); }
+    if (pestanaVisible('tiendas') && !tiendas.length) await loadTiendas(false);
+    const locales = buscarLocal(q), vars = variantesBusqueda(q);
+    let remotos = [], usada = '', sinRed = false;
+    for (let i = 0; i < vars.length && !remotos.length && !sinRed; i++) {
+      if (i > 0) await new Promise((r) => setTimeout(r, 1100));          // OpenStreetMap pide máximo una consulta por segundo
+      try { remotos = await geocodificarVarios(vars[i]); usada = vars[i]; } catch { sinRed = true; }
+    }
+    const items = [...locales, ...remotos];
+    let nota = '';
+    if (sinRed) nota = 'No se pudo buscar en línea; solo se muestran resultados del sistema.';
+    else if (remotos.length && usada !== vars[0]) nota = `No encontré «${q}»; estos resultados son para «${usada}».`;
+    mostrarResultados(box, items, q, items.length ? nota : '', (r) => elegirResultado(r, marcar));
+    if (items.length) elegirResultado(items[0], marcar);                // se muestra el primero; los demás quedan para elegir
+    else toast(sinRed ? 'No se pudo buscar. Puede que tu red bloquee nominatim.openstreetmap.org; prueba con coordenadas o con un enlace de Google Maps.'
+                      : 'No encontré ese lugar. Prueba con otro nombre, con la zona, con coordenadas o con un enlace de Google Maps.');
+  } finally { setTimeout(() => { geoBusy = false; if (btn) $(btn).disabled = false; }, 1200); }
+}
+async function buscarLugar() {            // búsqueda mientras se ubica un punto
+  const q = $('geoInput').value.trim(); if (!q) return;
+  await buscar(q, { box: 'geoResults', marcar: false, btn: 'geoBtn' });
 }
 
 // ---------- Como Google Maps: marcar un punto y ver su latitud y longitud ----------
 let consultaMarker = null;
 const fmt6 = (n) => Number(n).toFixed(6);
-function marcarPunto(lat, lng) {
+function marcarPunto(lat, lng, etiqueta) {
   if (consultaMarker) map.removeLayer(consultaMarker);
   const m = L.marker([lat, lng], { icon: dotIcon('consulta') }).addTo(map);
-  m.bindPopup(`<div class="pop-title">Punto en el mapa</div><div class="pop-row mono">${fmt6(lat)}, ${fmt6(lng)}</div>
+  m.bindPopup(`<div class="pop-title">${esc(etiqueta || 'Punto en el mapa')}</div><div class="pop-row mono">${fmt6(lat)}, ${fmt6(lng)}</div>
     <div class="pop-row"><button class="mini" data-act="copy" data-lat="${fmt6(lat)}" data-lng="${fmt6(lng)}">Copiar lat/lng</button> <button class="mini" data-act="quitar-punto">Quitar</button></div>`);
   m.openPopup(); consultaMarker = m;
 }
-async function buscarEnMapa() {           // buscador permanente del mapa: lugar o coordenadas
-  const q = $('msInput').value.trim();
-  if (!q) return;
-  const c = parseCoordenadas(q);
-  if (c) { if (!c.ok) return toast(c.error); map.flyTo([c.lat, c.lng], 17); return marcarPunto(c.lat, c.lng); }
-  if (geoBusy) return;
-  geoBusy = true;
-  try {
-    const p = await geocodificar(q);
-    if (!p) toast('No encontré ese lugar. Prueba con el nombre del centro comercial, la zona o las coordenadas.');
-    else { map.flyTo([p.lat, p.lng], 17); marcarPunto(p.lat, p.lng); }
-  } catch { toast('No se pudo buscar el lugar. Puede que tu red bloquee nominatim.openstreetmap.org; prueba con coordenadas.'); }
-  finally { setTimeout(() => { geoBusy = false; }, 1200); }
+async function buscarEnMapa() {           // buscador permanente del mapa: lugar, coordenadas o enlace
+  const q = $('msInput').value.trim(); if (!q) return;
+  await buscar(q, { box: 'msResults', marcar: true });
 }
 $('msBtn').onclick = buscarEnMapa;
 $('msInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') buscarEnMapa(); });
