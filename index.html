@@ -111,6 +111,27 @@
   .sum li { margin:4px 0; } .sum b { font-family:'IBM Plex Mono',monospace; display:inline-block; min-width:26px; }
   .warnbox { margin-top:10px; padding:10px 12px; border-radius:9px; background:var(--revision-bg); color:var(--revision); font-size:12px; line-height:1.5; }
   .mini.warn { border-color:var(--revision); color:var(--revision); }
+  .tabs2 { display:flex; border-bottom:1px solid var(--line); }
+  .tab { flex:1; padding:11px 6px; border:none; background:none; color:var(--ink-dim); font-size:12.5px; font-weight:500; border-bottom:2px solid transparent; }
+  .tab.active { color:var(--ink); border-bottom-color:var(--accent-ink); }
+  .tab:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+  .view { display:flex; flex-direction:column; flex:1; min-height:0; }
+  .pad { margin:12px 16px 4px; }
+  .map-search { position:absolute; top:14px; left:56px; right:14px; max-width:520px; z-index:900; display:flex; gap:6px; }
+  .map-search input { flex:1; min-width:0; padding:9px 12px; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font:inherit; font-size:13px; box-shadow:0 2px 8px rgba(0,0,0,.18); }
+  .map-search button { padding:0 14px; border:none; border-radius:8px; background:var(--accent-ink); color:#fff; font-weight:600; font-size:12.5px; box-shadow:0 2px 8px rgba(0,0,0,.18); }
+  .coord-readout { position:absolute; right:10px; bottom:24px; z-index:900; background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:3px 8px; font-size:11px; pointer-events:none; }
+  .dot.consulta { background:#1a73e8; }
+  .desc { white-space:pre-line; }
+  .online { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--resuelta); margin-right:6px; }
+  .dot.tienda { background:var(--accent-ink); border-radius:4px; transform:rotate(45deg); }
+  .hint { flex-wrap:wrap; justify-content:center; max-width:calc(100% - 28px); }
+  .hint input { padding:5px 8px; border-radius:6px; border:none; font:inherit; font-size:12px; width:210px; max-width:100%; }
+  .crow { display:flex; gap:10px; align-items:flex-start; padding:11px 12px; border:1px solid var(--line); border-radius:9px; margin:6px 0; }
+  .crow input[type=checkbox] { margin-top:3px; }
+  .cinfo { flex:1; } .cname { font-size:13.5px; font-weight:600; cursor:pointer; } .csub { font-size:11.5px; color:var(--ink-dim); margin-top:3px; }
+  .swatch { width:10px; height:10px; border-radius:3px; display:inline-block; margin-right:6px; }
+  .tag { font-size:10px; font-weight:600; padding:2px 7px; border-radius:20px; background:var(--surface-2); color:var(--ink-dim); margin-left:6px; }
   #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--ink); color:var(--bg); padding:9px 15px; border-radius:9px; font-size:12.5px; z-index:3000; }
 </style>
 </head>
@@ -120,6 +141,7 @@
   <div class="brand"><i></i>Radar de Zonas</div>
   <span class="who" id="who" hidden></span>
   <button class="btn" id="loginBtn">Acceso personal</button>
+  <button class="btn" id="cfgBtn" hidden>Ajustes</button>
   <button class="btn" id="usersBtn" hidden>Usuarios</button>
   <button class="btn" id="pwdBtn" hidden>Mi contraseña</button>
   <button class="btn" id="logoutBtn" hidden>Salir</button>
@@ -127,6 +149,12 @@
 
 <div class="app">
   <aside class="panel">
+    <div class="tabs2" id="tabsBar" role="tablist" hidden>
+      <button class="tab active" id="tabZonas" role="tab">Zonas afectadas</button>
+      <button class="tab" id="tabTiendas" role="tab" hidden>Tiendas</button>
+      <button class="tab" id="tabCobertura" role="tab" hidden>Cobertura</button>
+    </div>
+    <div class="view" id="viewZonas">
     <div class="search">
       <input id="searchInput" type="search" placeholder="Buscar zona, referencia o departamento…" autocomplete="off">
       <button id="searchClear" aria-label="Limpiar búsqueda" hidden>&times;</button>
@@ -143,10 +171,42 @@
     </div>
     <button class="chip" id="unplacedChip" hidden></button>
     <div class="list" id="list"></div>
+    </div>
+
+    <div class="view" id="viewTiendas" hidden>
+      <div class="search">
+        <input id="tSearch" type="search" placeholder="Buscar tienda, dirección o departamento…" autocomplete="off">
+        <button id="tSearchClear" aria-label="Limpiar búsqueda" hidden>&times;</button>
+      </div>
+      <div class="count" id="tCount"></div>
+      <div class="staff-actions" id="tStaffActions" hidden>
+        <button class="btn primary" id="tAddBtn">+ Agregar tienda</button>
+        <button class="btn" id="tImportBtn">Importar lista</button>
+      </div>
+      <button class="chip" id="tUnplacedChip" hidden></button>
+      <div class="list" id="tList"></div>
+    </div>
+
+    <div class="view" id="viewCobertura" hidden>
+      <p class="help pad">Activa una o varias capas para verlas en el mapa. Cada capa funciona por separado.</p>
+      <div class="staff-actions" id="cStaffActions" hidden>
+        <button class="btn primary" id="cAddBtn">+ Subir capa (GeoJSON)</button>
+      </div>
+      <div class="list" id="cList"></div>
+    </div>
   </aside>
   <div class="map-wrap">
     <div id="map"></div>
-    <div class="hint" id="hint" hidden><span id="hintText">Toca el mapa para fijar la ubicación</span><button id="hintCancel">Cancelar</button></div>
+    <div class="map-search" id="mapSearch">
+      <input id="msInput" type="search" placeholder="Buscar lugar o coordenadas (ej. 14.6349, -90.5069)" autocomplete="off">
+      <button id="msBtn">Buscar</button>
+    </div>
+    <div class="coord-readout mono" id="coordReadout" hidden></div>
+    <div class="hint" id="hint" hidden><span id="hintText">Toca el mapa para fijar la ubicación</span>
+      <input id="geoInput" type="search" placeholder="Buscar lugar (ej. centro comercial)…" autocomplete="off">
+      <button id="geoBtn">Ir</button>
+      <button id="hintCancel">Cancelar</button>
+    </div>
   </div>
 </div>
 
@@ -184,16 +244,33 @@
   </div>
 </div>
 
-<!-- Usuarios (solo admin) -->
+<!-- Ajustes de pestañas (solo admin) -->
+<div class="overlay" id="cfgModal" hidden>
+  <div class="modal">
+    <h2>Ajustes de pestañas</h2>
+    <p class="help">Decide quién ve cada pestaña. “Apagada” la oculta para todos menos para los administradores, que siempre la ven para poder prepararla.</p>
+    <div class="field"><label for="cfgTiendas">Tiendas</label>
+      <select id="cfgTiendas"><option value="off">Apagada</option><option value="staff">Solo personal</option><option value="all">Activa para todos</option></select></div>
+    <div class="field"><label for="cfgCobertura">Cobertura</label>
+      <select id="cfgCobertura"><option value="off">Apagada</option><option value="staff">Solo personal</option><option value="all">Activa para todos</option></select></div>
+    <div class="field"><label for="cfgCeldas">Código de celda visible para</label>
+      <select id="cfgCeldas"><option value="admin">Solo administradores</option><option value="personal">Todo el personal (supervisor, coordinador y administrador)</option></select></div>
+    <div class="error" id="cfgError"></div>
+    <div class="modal-actions"><button class="btn" id="cfgCancel">Cancelar</button><button class="btn primary" id="cfgSave">Guardar</button></div>
+  </div>
+</div>
+
+<!-- Usuarios (coordinador y admin) -->
 <div class="overlay" id="usersModal" hidden>
   <div class="modal wide">
     <h2>Usuarios y roles</h2>
-    <p class="help">Crea las cuentas de los supervisores y compárteles su correo y contraseña temporal. Cada quien puede cambiarla luego con el botón “Mi contraseña”.</p>
+    <p class="help" id="usersHint"></p>
+    <p class="help" id="usersOnline" hidden></p>
     <div class="ulist" id="usersList"></div>
     <h3>Nuevo usuario</h3>
     <div class="row">
       <div class="field"><label for="uNombre">Nombre</label><input id="uNombre" autocomplete="off" placeholder="Ana Pérez"></div>
-      <div class="field"><label for="uRol">Rol</label><select id="uRol"><option value="supervisor">Supervisor</option><option value="admin">Administrador</option></select></div>
+      <div class="field"><label for="uRol">Rol</label><select id="uRol"></select></div>
     </div>
     <div class="field"><label for="uEmail">Correo</label><input id="uEmail" type="email" autocomplete="off" placeholder="ana@empresa.com"></div>
     <div class="field"><label for="uPass">Contraseña temporal (mínimo 8 caracteres)</label>
@@ -212,6 +289,57 @@
     <div class="field"><label for="pNew2">Repítela</label><input id="pNew2" type="password" autocomplete="new-password"></div>
     <div class="error" id="pwdError"></div>
     <div class="modal-actions"><button class="btn" id="pwdCancel">Cancelar</button><button class="btn primary" id="pwdSave">Guardar</button></div>
+  </div>
+</div>
+
+<!-- Tienda: agregar / editar -->
+<div class="overlay" id="tiendaModal" hidden>
+  <div class="modal">
+    <h2 id="tiTitle">Agregar tienda</h2>
+    <div class="field"><label for="tiNombre">Nombre</label><input id="tiNombre" placeholder="Nombre de la tienda"></div>
+    <div class="field"><label for="tiDir">Dirección</label><input id="tiDir" placeholder="Calle, zona, municipio"></div>
+    <div class="row">
+      <div class="field"><label for="tiDepto">Departamento</label><input id="tiDepto" list="deptList" placeholder="Guatemala"></div>
+      <div class="field"><label for="tiTel">Teléfono</label><input id="tiTel"></div>
+    </div>
+    <div class="field"><label for="tiHorario">Horario</label><input id="tiHorario" placeholder="Lun a Dom 10:00–20:00"></div>
+    <div class="field"><label for="tiDesc">Descripción / atención</label><textarea id="tiDesc" rows="3" placeholder="Qué se atiende, indicaciones, avisos de cierre…"></textarea></div>
+    <button class="btn" id="tiPick" type="button" style="width:100%;margin-bottom:12px;">📍 Fijar ubicación en el mapa</button>
+    <div class="row">
+      <div class="field"><label for="tiLat">Latitud</label><input class="mono" id="tiLat" type="number" step="any"></div>
+      <div class="field"><label for="tiLng">Longitud</label><input class="mono" id="tiLng" type="number" step="any"></div>
+    </div>
+    <div class="error" id="tiError"></div>
+    <div class="modal-actions"><button class="btn" id="tiCancel">Cancelar</button><button class="btn primary" id="tiSave">Guardar</button></div>
+  </div>
+</div>
+
+<!-- Tiendas: importar lista -->
+<div class="overlay" id="tiImportModal" hidden>
+  <div class="modal wide">
+    <h2>Importar lista de tiendas</h2>
+    <p class="help">Copia las filas desde Excel, <b>incluyendo la fila de encabezados</b>, y pégalas aquí. Se reconocen las columnas Nombre (obligatoria), Dirección, Departamento, Teléfono, Horario, Descripción, Latitud y Longitud. Las tiendas sin coordenadas quedan “por ubicar” y las colocas después en el mapa.</p>
+    <div class="field"><label for="tiImpText">Lista</label><textarea id="tiImpText" rows="8" placeholder="Nombre&#9;Dirección&#9;Departamento"></textarea></div>
+    <div id="tiImpPreview"></div>
+    <div class="error" id="tiImpError"></div>
+    <div class="modal-actions"><button class="btn" id="tiImpCancel">Cancelar</button><button class="btn" id="tiImpReview">Revisar</button><button class="btn primary" id="tiImpConfirm" hidden>Confirmar</button></div>
+  </div>
+</div>
+
+<!-- Cobertura: subir capa -->
+<div class="overlay" id="capaModal" hidden>
+  <div class="modal">
+    <h2>Subir capa de cobertura</h2>
+    <p class="help">Archivo GeoJSON con figuras en longitud/latitud (WGS84). Conviene que pese menos de 4 MB; si pesa más, simplifícalo antes de subirlo.</p>
+    <div class="field"><label for="caNombre">Nombre de la capa</label><input id="caNombre" placeholder="Cobertura 4G"></div>
+    <div class="row">
+      <div class="field"><label for="caTec">Tecnología</label><input id="caTec" list="tecList" placeholder="4G"><datalist id="tecList"><option>5G</option><option>4G</option><option>3G</option><option>2G</option></datalist></div>
+      <div class="field"><label for="caColor">Color</label><input id="caColor" type="color" value="#1F6F78"></div>
+    </div>
+    <div class="field"><label for="caFile">Archivo (.geojson o .json)</label><input id="caFile" type="file" accept=".geojson,.json,application/geo+json,application/json"></div>
+    <label class="check"><input type="checkbox" id="caPriv"><span>Solo visible para el personal (no se muestra a visitantes)</span></label>
+    <div class="error" id="caError"></div>
+    <div class="modal-actions"><button class="btn" id="caCancel">Cancelar</button><button class="btn primary" id="caSave">Subir capa</button></div>
   </div>
 </div>
 
@@ -234,10 +362,11 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 // ============================================================
-// CONFIGURACIÓN
+// CONFIGURACIÓN 
 // ============================================================
 const SUPABASE_URL = 'https://ivstasvfatnybsfszrcw.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml2c3Rhc3ZmYXRueWJzZnN6cmN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNzQ5MjYsImV4cCI6MjEwNTc1MDkyNn0.cq2OVXpgkeFVaIwWd30nE-xqc-M37x-dJTbVO-oZDMU';
+
 // Nombre con el que publicaste la función de usuarios en Supabase (Edge Functions)
 const FUNCION_USUARIOS = 'smooth-handler';
 
@@ -246,8 +375,13 @@ const $ = (id) => document.getElementById(id);
 const LABEL = { afectada: 'Afectada', revision: 'En revisión', resuelta: 'Resuelta' };
 
 let zones = [], role = null, user = null, searchTerm = '', reqId = 0, onlyUnplaced = false;
-const isStaff = () => role === 'supervisor' || role === 'admin';
-let lastStaff = null;
+// Personal = ve el código de celda, actualiza, ubica e importa. Soporte RAC solo reporta zonas.
+const STAFF_ROLES = ['supervisor', 'coordinador', 'admin'];
+const isStaff = () => STAFF_ROLES.includes(role);
+const canReport = () => isStaff() || role === 'soporte_rac';
+// El código de celda lo ve el administrador; el resto del personal solo si el administrador lo activa en Ajustes.
+const puedeVerCeldas = () => role === 'admin' || (isStaff() && config.celdas_visibles === 'personal');
+let lastStaff = null, lastFull = null;
 let pick = null, tempMarker = null; // pick: null | {type:'form'} | {type:'zone', id}
 const markers = new Map();
 
@@ -299,25 +433,37 @@ function parseReporte(text) {
 
 
 // ---------- Mapa ----------
-const map = L.map('map', { zoomControl: true }).setView([14.6349, -90.5069], 11);
+const map = L.map('map', { zoomControl: true, preferCanvas: true }).setView([14.6349, -90.5069], 11);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19, attribution: '&copy; Colaboradores de OpenStreetMap'
 }).addTo(map);
 
+// Cada pestaña dibuja en su propia capa del mapa, así funcionan por separado
+const gZonas = L.layerGroup().addTo(map), gTiendas = L.layerGroup(), gCobertura = L.layerGroup();
+let mode = 'zonas';
+
 const dotIcon = (cls) => L.divIcon({ className: '', html: `<div class="dot ${cls}"></div>`, iconSize: [16, 16], iconAnchor: [8, 8] });
 
+const PICK_MODAL = { form: 'zoneModal', tiendaForm: 'tiendaModal' };   // formularios que se ocultan mientras eliges el punto
+
 map.on('click', async (e) => {
-  if (!pick) return;
+  if (!pick) { marcarPunto(e.latlng.lat, e.latlng.lng); return; }   // como Google Maps: un clic muestra las coordenadas
   const p = pick;
+  const lat = +e.latlng.lat.toFixed(6), lng = +e.latlng.lng.toFixed(6);
   if (p.type === 'zone') {
-    const lat = +e.latlng.lat.toFixed(6), lng = +e.latlng.lng.toFixed(6);
     stopPicking();
-    const { data, error } = await db.from('zones').update({ lat, lng }).eq('id', p.id).select();
-    if (error || !data.length) return toast('No se pudo guardar la ubicación (¿tienes permiso?)');
+    const { data, error } = await db.rpc('ubicar_zona', { p_id: p.id, p_lat: lat, p_lng: lng });
+    if (error || data !== true) return toast('No se pudo guardar la ubicación' + (error ? ': ' + error.message : ' (¿tienes permiso?)'));
     toast('Ubicación guardada; se recordará para esta celda'); return loadZones(false);
   }
-  $('zLat').value = e.latlng.lat.toFixed(6);
-  $('zLng').value = e.latlng.lng.toFixed(6);
+  if (p.type === 'tienda') {
+    stopPicking();
+    const { data, error } = await db.from('tiendas').update({ lat, lng }).eq('id', p.id).select();
+    if (error || !data.length) return toast('No se pudo guardar la ubicación (¿tienes permiso?)');
+    toast('Ubicación de la tienda guardada'); return loadTiendas(false);
+  }
+  const [fLat, fLng] = p.type === 'tiendaForm' ? ['tiLat', 'tiLng'] : ['zLat', 'zLng'];
+  $(fLat).value = lat.toFixed(6); $(fLng).value = lng.toFixed(6);
   if (tempMarker) map.removeLayer(tempMarker);
   tempMarker = L.marker(e.latlng, { icon: dotIcon('temp') }).addTo(map);
   stopPicking();
@@ -325,22 +471,22 @@ map.on('click', async (e) => {
 
 function startPicking(p, msg) {
   pick = p; $('hintText').textContent = msg || 'Toca el mapa para fijar la ubicación';
-  if (p.type === 'form') $('zoneModal').hidden = true;
-  $('hint').hidden = false;
+  if (PICK_MODAL[p.type]) $(PICK_MODAL[p.type]).hidden = true;
+  $('hint').hidden = false; $('mapSearch').hidden = true;
 }
 function stopPicking() {
-  const p = pick; pick = null; $('hint').hidden = true;
-  if (p && p.type === 'form') $('zoneModal').hidden = false;
+  const p = pick; pick = null; $('hint').hidden = true; $('mapSearch').hidden = false;
+  if (p && PICK_MODAL[p.type]) $(PICK_MODAL[p.type]).hidden = false;
 }
 
 // ---------- Datos ----------
 async function loadZones(fit) {
   const my = ++reqId;
   const q = searchTerm.trim();
-  const staff = isStaff();   // el personal ve todo; el resto, la vista pública (sin código de celda)
+  const full = puedeVerCeldas();   // quien puede ver celdas lee la tabla completa; los demás, la vista pública
   const { data, error } = q
-    ? await db.rpc(staff ? 'buscar_zonas' : 'buscar_zonas_publicas', { termino: q })
-    : await db.from(staff ? 'zones' : 'zonas_publicas').select('*').order('created_at', { ascending: false });
+    ? await db.rpc(full ? 'buscar_zonas' : 'buscar_zonas_publicas', { termino: q })
+    : await db.from(full ? 'zones' : 'zonas_publicas').select('*').order('created_at', { ascending: false });
   if (my !== reqId) return; // llegó una respuesta más nueva, ignorar esta
   if (error) { toast('No se pudo cargar: ' + error.message); return; }
   zones = data;
@@ -355,7 +501,7 @@ function render(fit) {
   const q = searchTerm.trim();
   $('count').textContent = q ? `${zones.length} resultado${zones.length === 1 ? '' : 's'} para “${q}”` : '';
 
-  const canEdit = role === 'supervisor' || role === 'admin';
+  const canEdit = isStaff();
   const sinUbicar = zones.filter(z => !placed(z));
   if (!sinUbicar.length) onlyUnplaced = false;
   $('unplacedChip').hidden = !(canEdit && sinUbicar.length);
@@ -379,10 +525,10 @@ function render(fit) {
       </div>
     </div>`).join('') : '<div class="empty">No se encontró ninguna zona.<br>Prueba con otro punto conocido cercano.</div>';
 
-  markers.forEach(m => map.removeLayer(m)); markers.clear();
+  gZonas.clearLayers(); markers.clear();
   const conUbicacion = zones.filter(placed);
   conUbicacion.forEach(z => {
-    const m = L.marker([z.lat, z.lng], { icon: dotIcon(z.estado) }).addTo(map);
+    const m = L.marker([z.lat, z.lng], { icon: dotIcon(z.estado) }).addTo(gZonas);
     m.bindPopup(`<div class="pop-title">${esc(z.lugar)}</div>
       <div class="pop-row">${esc(z.departamento)}${z.celda ? ` · Celda ${esc(z.celda)}` : ''}</div>
       ${z.referencia ? `<div class="pop-row">📍 ${esc(z.referencia)}</div>` : ''}
@@ -390,7 +536,7 @@ function render(fit) {
       <div class="pop-row"><button class="mini" data-act="copy" data-lat="${z.lat}" data-lng="${z.lng}">Copiar ${z.lat.toFixed(5)}, ${z.lng.toFixed(5)}</button></div>`);
     markers.set(z.id, m);
   });
-  if (fit && conUbicacion.length) map.fitBounds(L.latLngBounds(conUbicacion.map(z => [z.lat, z.lng])).pad(0.25), { maxZoom: 16 });
+  if (fit && mode === 'zonas' && conUbicacion.length) map.fitBounds(L.latLngBounds(conUbicacion.map(z => [z.lat, z.lng])).pad(0.25), { maxZoom: 16 });
 }
 
 // ---------- Acciones (delegación de eventos) ----------
@@ -401,11 +547,12 @@ async function copyText(text) {
 
 document.addEventListener('click', async (e) => {
   const el = e.target.closest('[data-act]');
+  if (el && el.dataset.act === 'quitar-punto') { e.stopPropagation(); if (consultaMarker) { map.removeLayer(consultaMarker); consultaMarker = null; } return; }
   if (el && el.dataset.act === 'copy') { e.stopPropagation(); return copyText(`${el.dataset.lat}, ${el.dataset.lng}`); }
   if (el && el.dataset.act === 'locate') {
     e.stopPropagation();
     const z = zones.find(x => x.id === Number(el.closest('.card').dataset.id));
-    return startPicking({ type: 'zone', id: z.id }, `Toca el mapa para ubicar ${z.celda} · ${z.lugar}`);
+    return startPicking({ type: 'zone', id: z.id }, `Toca el mapa para ubicar ${z.celda ? z.celda + ' · ' : ''}${z.lugar}`);
   }
   if (el && el.dataset.act === 'delete') {
     e.stopPropagation();
@@ -426,8 +573,11 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('change', async (e) => {
   if (e.target.dataset.act !== 'estado') return;
   const id = Number(e.target.closest('.card').dataset.id);
-  const { data, error } = await db.from('zones').update({ estado: e.target.value }).eq('id', id).select();
-  if (error || !data.length) { toast('No se pudo actualizar (¿tienes permiso?)'); return loadZones(false); }
+  const { data, error } = await db.rpc('cambiar_estado_zona', { p_id: id, p_estado: e.target.value });
+  if (error || data !== true) {
+    toast(error?.code === '23505' ? 'Ya hay otra zona activa con esa celda; no se puede reabrir esta.' : 'No se pudo actualizar (¿tienes permiso?)');
+    return loadZones(false);
+  }
   toast('Estado actualizado'); loadZones(false);
 });
 
@@ -444,21 +594,32 @@ $('searchClear').addEventListener('click', () => {
 // ---------- Login / roles ----------
 async function refreshSession() {
   const { data: { session } } = await db.auth.getSession();
-  user = session?.user ?? null; role = null;
+  user = session?.user ?? null; role = null; let inactiva = false;
   if (user) {
-    const { data } = await db.from('profiles').select('role').eq('id', user.id).single();
-    role = data?.role ?? null;
+    let r = await db.from('profiles').select('role,activo').eq('id', user.id).single();
+    if (r.error) r = await db.from('profiles').select('role').eq('id', user.id).single();   // por si aún no existe la columna "activo"
+    const d = r.data;
+    if (d && d.activo === false) inactiva = true; else role = d?.role ?? null;               // cuenta desactivada = sin permisos
   }
   $('loginBtn').hidden = !!user; $('logoutBtn').hidden = !user;
-  $('who').hidden = !user; $('who').textContent = user ? `${user.email} · ${role ?? 'sin rol'}` : '';
-  $('staffActions').hidden = !(role === 'supervisor' || role === 'admin');
-  $('usersBtn').hidden = role !== 'admin';
+  $('who').hidden = !user; $('who').textContent = user ? `${user.email} · ${inactiva ? 'cuenta desactivada' : (ROL_LABEL[role] ?? 'sin rol')}` : '';
+  $('staffActions').hidden = !canReport();
+  $('importBtn').hidden = !isStaff();
+  $('usersBtn').hidden = !(role === 'admin' || role === 'coordinador');
+  $('cfgBtn').hidden = role !== 'admin';
   $('pwdBtn').hidden = !user;
   const staff = isStaff();
-  $('searchInput').placeholder = staff ? 'Buscar zona, referencia, celda o departamento…' : 'Buscar zona, referencia o departamento…';
-  setRealtime(staff);
-  if (staff !== lastStaff) { lastStaff = staff; loadZones(true); }   // cambió lo que se puede ver
+  const full = puedeVerCeldas();
+  $('searchInput').placeholder = full ? 'Buscar zona, referencia, celda o departamento…' : 'Buscar zona, referencia o departamento…';
+  setRealtime(full);
+  if (staff !== lastStaff) {                       // cambió el rol: las capas "solo personal" cambian
+    lastStaff = staff;
+    capas = []; capaLayers.forEach(l => gCobertura.removeLayer(l)); capaLayers.clear(); capasOn.clear();
+    if (mode === 'cobertura') loadCapas();
+  }
+  if (full !== lastFull) { lastFull = full; loadZones(true); }   // cambió lo que se puede ver de las zonas
   else render(false);
+  renderTiendas(false); renderCapas(); aplicarPestanas(); latido();
 }
 // setTimeout evita bloquear al cliente de Supabase dentro de su propio callback
 db.auth.onAuthStateChange(() => setTimeout(refreshSession, 0));
@@ -555,7 +716,7 @@ $('impConfirm').onclick = async () => {
   loadZones(true);
 };
 
-// ---------- Usuarios (solo admin) y contraseña propia ----------
+// ---------- Usuarios (coordinador y admin) y contraseña propia ----------
 async function adminCall(body) {
   const { data, error } = await db.functions.invoke(FUNCION_USUARIOS, { body });
   if (error) {
@@ -571,34 +732,84 @@ function generarClave(n = 12) {
   const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
   return Array.from(crypto.getRandomValues(new Uint32Array(n)), v => abc[v % abc.length]).join('');
 }
-const ROL_LABEL = { supervisor: 'Supervisor', admin: 'Administrador' };
+const ROL_LABEL = { soporte_rac: 'Soporte RAC', supervisor: 'Supervisor', coordinador: 'Coordinador', admin: 'Administrador' };
+const RANGO = { soporte_rac: 1, supervisor: 2, coordinador: 3, admin: 4 };       // de menor a mayor
+const MAX_RANGO_COORD = RANGO.supervisor;                                         // lo más alto que un coordinador puede crear o subir
+// El admin asigna cualquier rol; el coordinador, solo hasta Supervisor
+const rolesAsignables = () => Object.keys(RANGO).filter(r => role === 'admin' || RANGO[r] <= MAX_RANGO_COORD);
+// (Estas reglas solo ordenan lo que se muestra; la función del servidor las vuelve a comprobar.)
+function accionesDe(u) {
+  if (u.id === user.id) return {};
+  const rango = RANGO[u.role] ?? 0, alcance = rango <= MAX_RANGO_COORD;
+  if (role === 'admin') return { rol: true, clave: true, eliminar: true, activar: u.activo === false, desactivar: u.activo === true };
+  return { rol: alcance && rango < MAX_RANGO_COORD, activar: alcance && u.activo === false };      // coordinador: solo sube y habilita
+}
+function opcionesRol(u) {
+  const rango = RANGO[u.role] ?? 0;
+  return Object.keys(RANGO).filter(r => role === 'admin' || r === u.role || (RANGO[r] > rango && RANGO[r] <= MAX_RANGO_COORD));
+}
 
-async function loadUsers() {
-  $('usersList').innerHTML = '<div class="empty">Cargando…</div>';
+// ---- Actividad: ¿quién está en línea? (solo la ve el administrador) ----
+const ENLINEA_SEG = 150;
+const enLinea = (u) => !!u.ultima_actividad && (Date.now() - Date.parse(u.ultima_actividad)) / 1000 < ENLINEA_SEG;
+function hace(ts) {
+  const seg = Math.max(0, (Date.now() - Date.parse(ts)) / 1000);
+  if (seg < 90) return 'hace un momento';
+  const min = Math.round(seg / 60); if (min < 60) return `hace ${min} min`;
+  const h = Math.round(min / 60); if (h < 48) return `hace ${h} h`;
+  return `hace ${Math.round(h / 24)} días`;
+}
+function estadoActividad(u) {
+  if (u.activo === false) return 'Cuenta desactivada';
+  if (enLinea(u)) return '<span class="online"></span>En línea';
+  return u.ultima_actividad ? `Visto ${hace(u.ultima_actividad)}` : 'Sin actividad registrada';
+}
+// Cada persona con sesión abierta avisa que sigue aquí cada minuto.
+async function latido() { if (!user || !role || document.hidden) return; try { await db.rpc('latido'); } catch {} }
+setInterval(latido, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) latido(); });
+
+async function loadUsers(silent) {
+  if (!silent) $('usersList').innerHTML = '<div class="empty">Cargando…</div>';
   try {
     const { usuarios } = await adminCall({ accion: 'listar' });
-    $('usersList').innerHTML = usuarios.map(u => `
+    $('usersList').innerHTML = usuarios.map(u => {
+      const a = accionesDe(u);
+      return `
       <div class="urow" data-id="${esc(u.id)}" data-email="${esc(u.email)}">
         <div class="uinfo">
-          <div class="uname">${esc(u.nombre || u.email)}${u.id === user.id ? ' <span class="you">(tú)</span>' : ''}</div>
+          <div class="uname">${esc(u.nombre || u.email)}${u.id === user.id ? ' <span class="you">(tú)</span>' : ''}${u.activo === false ? '<span class="tag">Desactivada</span>' : ''}</div>
           <div class="usub">${esc(u.email)} · ${u.ultimo_acceso ? 'último acceso ' + new Date(u.ultimo_acceso).toLocaleDateString('es') : 'aún sin entrar'}</div>
+          ${role === 'admin' ? `<div class="usub">${estadoActividad(u)}</div>` : ''}
         </div>
-        <select class="mini" data-uact="rol" aria-label="Rol" ${u.id === user.id ? 'disabled' : ''}>
+        <select class="mini" data-uact="rol" aria-label="Rol" ${a.rol ? '' : 'disabled'}>
           ${u.role ? '' : '<option value="" selected>Sin rol</option>'}
-          ${Object.entries(ROL_LABEL).map(([v, l]) => `<option value="${v}" ${v === u.role ? 'selected' : ''}>${l}</option>`).join('')}
+          ${opcionesRol(u).map(r => `<option value="${r}" ${r === u.role ? 'selected' : ''}>${ROL_LABEL[r]}</option>`).join('')}
         </select>
-        <button class="mini" data-uact="clave">Nueva clave</button>
-        ${u.id === user.id ? '' : '<button class="mini danger" data-uact="eliminar">Eliminar</button>'}
-      </div>`).join('') || '<div class="empty">Sin usuarios.</div>';
+        ${a.clave ? '<button class="mini" data-uact="clave">Nueva clave</button>' : ''}
+        ${a.activar ? '<button class="mini" data-uact="activar">Activar</button>' : ''}
+        ${a.desactivar ? '<button class="mini" data-uact="desactivar">Desactivar</button>' : ''}
+        ${a.eliminar ? '<button class="mini danger" data-uact="eliminar">Eliminar</button>' : ''}
+      </div>`;
+    }).join('') || '<div class="empty">Sin usuarios.</div>';
+    const n = usuarios.filter(enLinea).length;
+    $('usersOnline').hidden = role !== 'admin';
+    $('usersOnline').innerHTML = `<span class="online"></span><b>${n}</b> ${n === 1 ? 'persona en línea' : 'personas en línea'} ahora`;
   } catch (e) { $('usersList').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
 
 $('usersBtn').onclick = () => {
   ['uNombre', 'uEmail', 'uPass'].forEach(id => $(id).value = '');
+  $('uRol').innerHTML = rolesAsignables().map(r => `<option value="${r}" ${r === 'supervisor' ? 'selected' : ''}>${ROL_LABEL[r]}</option>`).join('');
+  $('usersHint').textContent = role === 'admin'
+    ? 'Crea cuentas, cambia roles, desactiva o elimina. Compárteles su correo y contraseña temporal; cada quien puede cambiarla con “Mi contraseña”.'
+    : 'Puedes crear cuentas de Soporte RAC y Supervisor, subirlas de categoría y volver a activarlas. Desactivar, eliminar o bajar de rol lo hace el administrador.';
   $('usersError').textContent = ''; $('usersOk').innerHTML = '';
   $('usersModal').hidden = false; loadUsers();
 };
 $('usersClose').onclick = () => $('usersModal').hidden = true;
+// Mientras la ventana está abierta, el administrador ve la actividad al día (sin interrumpir si está eligiendo algo).
+setInterval(() => { if (role === 'admin' && !$('usersModal').hidden && document.activeElement?.tagName !== 'SELECT') loadUsers(true); }, 30000);
 $('uGen').onclick = () => { $('uPass').value = generarClave(); };
 
 $('uCreate').onclick = async () => {
@@ -618,15 +829,21 @@ $('uCreate').onclick = async () => {
 
 $('usersList').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-uact]'); if (!b || b.tagName === 'SELECT') return;
-  const row = b.closest('.urow'), id = row.dataset.id, email = row.dataset.email;
+  const row = b.closest('.urow'), id = row.dataset.id, email = row.dataset.email, act = b.dataset.uact;
+  $('usersError').textContent = '';
   try {
-    if (b.dataset.uact === 'clave') {
+    if (act === 'clave') {
       const pw = prompt(`Contraseña temporal nueva para ${email} (mínimo 8 caracteres).\nPuedes usar esta o escribir otra:`, generarClave());
       if (pw === null) return;
       await adminCall({ accion: 'restablecer_clave', id, password: pw.trim() });
       $('usersOk').innerHTML = `<div class="okbox"><b>Contraseña actualizada.</b><br>Correo: <b>${esc(email)}</b><br>Contraseña temporal: <b>${esc(pw.trim())}</b></div>`;
     }
-    if (b.dataset.uact === 'eliminar') {
+    if (act === 'activar') { await adminCall({ accion: 'activar', id }); toast('Cuenta activada'); loadUsers(); }
+    if (act === 'desactivar') {
+      if (!confirm(`¿Desactivar a ${email}? Podrá iniciar sesión, pero sin ningún permiso, hasta que se vuelva a activar. Sus datos se conservan.`)) return;
+      await adminCall({ accion: 'desactivar', id }); toast('Cuenta desactivada'); loadUsers();
+    }
+    if (act === 'eliminar') {
       if (!confirm(`¿Eliminar a ${email}? Ya no podrá entrar. Sus zonas registradas se conservan.`)) return;
       await adminCall({ accion: 'eliminar', id }); toast('Usuario eliminado'); loadUsers();
     }
@@ -650,6 +867,407 @@ $('pwdSave').onclick = async () => {
   $('pwdModal').hidden = true; toast('Contraseña actualizada');
 };
 
+// ============================================================
+// PESTAÑAS: Zonas afectadas · Tiendas · Cobertura (cada una es independiente)
+// ============================================================
+function setMode(m) {
+  if (pick) stopPicking();
+  mode = m;
+  const groups = { zonas: gZonas, tiendas: gTiendas, cobertura: gCobertura };
+  for (const k of Object.keys(groups)) { if (k === m) groups[k].addTo(map); else map.removeLayer(groups[k]); }
+  const ids = { zonas: ['tabZonas', 'viewZonas'], tiendas: ['tabTiendas', 'viewTiendas'], cobertura: ['tabCobertura', 'viewCobertura'] };
+  for (const [k, [tab, view]] of Object.entries(ids)) { $(tab).className = 'tab' + (k === m ? ' active' : ''); $(view).hidden = k !== m; }
+  if (m === 'zonas') render(true);
+  if (m === 'tiendas') loadTiendas(true);
+  if (m === 'cobertura') loadCapas();
+}
+$('tabZonas').onclick = () => setMode('zonas');
+$('tabTiendas').onclick = () => setMode('tiendas');
+$('tabCobertura').onclick = () => setMode('cobertura');
+
+// ---------- Ajustes: qué pestañas se muestran y a quién ----------
+let config = { pestana_tiendas: 'off', pestana_cobertura: 'off', celdas_visibles: 'admin' };     // sin datos, todo apagado
+const ESTADO_PESTANA = { off: 'apagada', staff: 'solo personal', all: 'todos' };
+function pestanaVisible(k) {
+  if (role === 'admin') return true;                                    // el admin siempre las ve, para prepararlas
+  const v = config['pestana_' + k];
+  return v === 'all' || (v === 'staff' && isStaff());
+}
+function aplicarPestanas() {
+  const defs = { tiendas: ['tabTiendas', 'Tiendas'], cobertura: ['tabCobertura', 'Cobertura'] };
+  for (const [k, [tab, etiqueta]] of Object.entries(defs)) {
+    const v = config['pestana_' + k];
+    $(tab).hidden = !pestanaVisible(k);
+    $(tab).innerHTML = etiqueta + (role === 'admin' && v !== 'all' ? ` <span class="tag">${ESTADO_PESTANA[v] ?? 'apagada'}</span>` : '');
+  }
+  $('tabsBar').hidden = $('tabTiendas').hidden && $('tabCobertura').hidden;   // con una sola pestaña no hace falta la barra
+  if (mode !== 'zonas' && !pestanaVisible(mode)) setMode('zonas');
+}
+async function loadConfig() {
+  const { data, error } = await db.from('app_config').select('clave,valor');
+  if (error) return;                                                     // si no se puede leer, queda lo que ya había
+  (data || []).forEach(r => { config[r.clave] = r.valor; });
+  aplicarVisibilidadCeldas(); aplicarPestanas();
+}
+// Si el ajuste "quién ve el código de celda" cambió lo que esta persona puede ver, se recargan las zonas.
+function aplicarVisibilidadCeldas() {
+  const full = puedeVerCeldas();
+  if (lastFull === null || full === lastFull) return;
+  lastFull = full; setRealtime(full);
+  $('searchInput').placeholder = full ? 'Buscar zona, referencia, celda o departamento…' : 'Buscar zona, referencia o departamento…';
+  loadZones(true);
+}
+async function guardarAjustes() {
+  const filas = [{ clave: 'pestana_tiendas', valor: $('cfgTiendas').value }, { clave: 'pestana_cobertura', valor: $('cfgCobertura').value },
+                 { clave: 'celdas_visibles', valor: $('cfgCeldas').value }];
+  const { data, error } = await db.from('app_config').upsert(filas).select();
+  if (error || !data || data.length !== filas.length) {
+    $('cfgError').textContent = 'No se pudo guardar' + (error ? ': ' + error.message : ' (¿tienes permiso de administrador?)'); return;
+  }
+  filas.forEach(f => { config[f.clave] = f.valor; });
+  $('cfgModal').hidden = true; aplicarVisibilidadCeldas(); aplicarPestanas(); toast('Ajustes guardados');
+}
+$('cfgBtn').onclick = () => { $('cfgTiendas').value = config.pestana_tiendas; $('cfgCobertura').value = config.pestana_cobertura; $('cfgCeldas').value = config.celdas_visibles; $('cfgError').textContent = ''; $('cfgModal').hidden = false; };
+$('cfgCancel').onclick = () => $('cfgModal').hidden = true;
+$('cfgSave').onclick = guardarAjustes;
+
+// ---------- Buscar un lugar para ubicar (OpenStreetMap / Nominatim) ----------
+// Solo se usa cuando una persona pulsa "Ir" mientras ubica un punto (una búsqueda a la vez).
+let geoBusy = false;
+async function geocodificar(q) {
+  const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=gt&accept-language=es&q=' + encodeURIComponent(q));
+  const j = await r.json();
+  return j.length ? { lat: parseFloat(j[0].lat), lng: parseFloat(j[0].lon) } : null;
+}
+// Acepta "14.6349, -90.5069", "14.6349 -90.5069" o con coma decimal ("14,6349 -90,5069"). Pide decimales en ambos números.
+function parseCoordenadas(txt) {
+  const m = String(txt).match(/^\s*(-?\d{1,3}[.,]\d+)\s*[,;\s]\s*(-?\d{1,3}[.,]\d+)\s*$/);
+  if (!m) return null;
+  const lat = parseFloat(m[1].replace(',', '.')), lng = parseFloat(m[2].replace(',', '.'));
+  if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180)) return { ok: false, error: 'Esas coordenadas no son válidas: la latitud va de -90 a 90 y la longitud de -180 a 180. ¿Las invertiste?' };
+  return { ok: true, lat, lng };
+}
+async function buscarLugar() {            // búsqueda mientras se ubica un punto
+  const q = $('geoInput').value.trim();
+  if (!q || geoBusy) return;
+  const c = parseCoordenadas(q);
+  if (c) { if (!c.ok) return toast(c.error); map.flyTo([c.lat, c.lng], 17); return; }
+  geoBusy = true; $('geoBtn').disabled = true;
+  try {
+    const p = await geocodificar(q);
+    if (!p) toast('No encontré ese lugar. Prueba con el nombre del centro comercial o de la zona.');
+    else map.flyTo([p.lat, p.lng], 17);
+  } catch { toast('No se pudo buscar. Puede que tu red bloquee nominatim.openstreetmap.org; ubica el punto a mano.'); }
+  finally { setTimeout(() => { geoBusy = false; $('geoBtn').disabled = false; }, 1200); }
+}
+
+// ---------- Como Google Maps: marcar un punto y ver su latitud y longitud ----------
+let consultaMarker = null;
+const fmt6 = (n) => Number(n).toFixed(6);
+function marcarPunto(lat, lng) {
+  if (consultaMarker) map.removeLayer(consultaMarker);
+  const m = L.marker([lat, lng], { icon: dotIcon('consulta') }).addTo(map);
+  m.bindPopup(`<div class="pop-title">Punto en el mapa</div><div class="pop-row mono">${fmt6(lat)}, ${fmt6(lng)}</div>
+    <div class="pop-row"><button class="mini" data-act="copy" data-lat="${fmt6(lat)}" data-lng="${fmt6(lng)}">Copiar lat/lng</button> <button class="mini" data-act="quitar-punto">Quitar</button></div>`);
+  m.openPopup(); consultaMarker = m;
+}
+async function buscarEnMapa() {           // buscador permanente del mapa: lugar o coordenadas
+  const q = $('msInput').value.trim();
+  if (!q) return;
+  const c = parseCoordenadas(q);
+  if (c) { if (!c.ok) return toast(c.error); map.flyTo([c.lat, c.lng], 17); return marcarPunto(c.lat, c.lng); }
+  if (geoBusy) return;
+  geoBusy = true;
+  try {
+    const p = await geocodificar(q);
+    if (!p) toast('No encontré ese lugar. Prueba con el nombre del centro comercial, la zona o las coordenadas.');
+    else { map.flyTo([p.lat, p.lng], 17); marcarPunto(p.lat, p.lng); }
+  } catch { toast('No se pudo buscar el lugar. Puede que tu red bloquee nominatim.openstreetmap.org; prueba con coordenadas.'); }
+  finally { setTimeout(() => { geoBusy = false; }, 1200); }
+}
+$('msBtn').onclick = buscarEnMapa;
+$('msInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') buscarEnMapa(); });
+map.on('mousemove', (e) => { const r = $('coordReadout'); r.hidden = false; r.textContent = `${fmt6(e.latlng.lat)}, ${fmt6(e.latlng.lng)}`; });
+map.on('mouseout', () => { $('coordReadout').hidden = true; });
+$('geoBtn').onclick = buscarLugar;
+$('geoInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') buscarLugar(); });
+
+// ============================================================
+// TIENDAS
+// ============================================================
+let tiendas = [], tSearch = '', tOnlyUnplaced = false, editingTiendaId = null, pendingTiendas = null;
+const tMarkers = new Map();
+
+async function loadTiendas(fit) {
+  const { data, error } = await db.from('tiendas').select('*').order('nombre', { ascending: true });
+  if (error) { toast('No se pudieron cargar las tiendas: ' + error.message); return; }
+  tiendas = data; renderTiendas(fit);
+}
+
+function renderTiendas(fit) {
+  const staff = isStaff(), q = quitarTildes(tSearch);
+  $('tStaffActions').hidden = !staff;
+  const visibles = tiendas.filter(t => !q || quitarTildes([t.nombre, t.direccion, t.departamento, t.descripcion].join(' ')).includes(q));
+  const sin = visibles.filter(t => !placed(t));
+  if (!sin.length) tOnlyUnplaced = false;
+  $('tUnplacedChip').hidden = !(staff && sin.length);
+  $('tUnplacedChip').textContent = tOnlyUnplaced ? 'Ver todas las tiendas' : `${sin.length} sin ubicar en el mapa · ver solo esas`;
+  const shown = tOnlyUnplaced ? sin : visibles;
+  $('tCount').textContent = `${visibles.length} tienda${visibles.length === 1 ? '' : 's'}` + (q ? ` para “${tSearch.trim()}”` : '');
+
+  $('tList').innerHTML = shown.length ? shown.map(t => `
+    <div class="card" data-tid="${t.id}">
+      <div class="card-top"><div><div class="place">${esc(t.nombre)}</div>${t.departamento ? `<div class="sub">${esc(t.departamento)}</div>` : ''}</div></div>
+      ${t.direccion ? `<div class="ref">📍 ${esc(t.direccion)}</div>` : ''}
+      ${(t.horario || t.telefono) ? `<div class="ref">${[t.horario && '🕒 ' + esc(t.horario), t.telefono && '📞 ' + esc(t.telefono)].filter(Boolean).join(' · ')}</div>` : ''}
+      ${t.descripcion ? `<div class="ref desc">ℹ️ ${esc(t.descripcion)}</div>` : ''}
+      <div class="coords mono">${placed(t) ? `${t.lat.toFixed(5)}, ${t.lng.toFixed(5)}` : 'Ubicación pendiente'}</div>
+      <div class="actions">
+        ${placed(t) ? `<button class="mini" data-act="copy" data-lat="${t.lat}" data-lng="${t.lng}">Copiar lat/lng</button>` : ''}
+        ${staff ? `<button class="mini ${placed(t) ? '' : 'warn'}" data-tact="locate">${placed(t) ? 'Mover ubicación' : 'Ubicar en el mapa'}</button><button class="mini" data-tact="edit">Editar</button>` : ''}
+        ${role === 'admin' ? `<button class="mini danger" data-tact="delete">Eliminar</button>` : ''}
+      </div>
+    </div>`).join('') : '<div class="empty">No hay tiendas para mostrar.</div>';
+
+  gTiendas.clearLayers(); tMarkers.clear();
+  const conUbic = visibles.filter(placed);
+  conUbic.forEach(t => {
+    const m = L.marker([t.lat, t.lng], { icon: dotIcon('tienda') }).addTo(gTiendas);
+    m.bindPopup(`<div class="pop-title">${esc(t.nombre)}</div>
+      ${t.direccion ? `<div class="pop-row">📍 ${esc(t.direccion)}</div>` : ''}
+      ${t.horario ? `<div class="pop-row">🕒 ${esc(t.horario)}</div>` : ''}
+      ${t.descripcion ? `<div class="pop-row desc">ℹ️ ${esc(t.descripcion)}</div>` : ''}
+      ${t.telefono ? `<div class="pop-row">📞 ${esc(t.telefono)}</div>` : ''}
+      <div class="pop-row"><button class="mini" data-act="copy" data-lat="${t.lat}" data-lng="${t.lng}">Copiar ${t.lat.toFixed(5)}, ${t.lng.toFixed(5)}</button></div>`);
+    tMarkers.set(t.id, m);
+  });
+  if (fit && mode === 'tiendas' && conUbic.length) map.fitBounds(L.latLngBounds(conUbic.map(t => [t.lat, t.lng])).pad(0.25), { maxZoom: 16 });
+}
+
+$('tSearch').addEventListener('input', (e) => { tSearch = e.target.value; $('tSearchClear').hidden = !tSearch.trim(); renderTiendas(true); });
+$('tSearchClear').onclick = () => { $('tSearch').value = ''; tSearch = ''; $('tSearchClear').hidden = true; renderTiendas(true); };
+$('tUnplacedChip').onclick = () => { tOnlyUnplaced = !tOnlyUnplaced; renderTiendas(false); };
+
+$('tList').addEventListener('click', async (e) => {
+  if (e.target.closest('[data-act]')) return;          // "Copiar" lo atiende el manejador general
+  const card = e.target.closest('[data-tid]'); if (!card) return;
+  const id = Number(card.dataset.tid), t = tiendas.find(x => x.id === id); if (!t) return;
+  const b = e.target.closest('[data-tact]');
+  if (!b) {
+    if (!placed(t)) return toast('Esta tienda aún no tiene ubicación en el mapa');
+    map.flyTo([t.lat, t.lng], Math.max(map.getZoom(), 16)); tMarkers.get(id)?.openPopup(); return;
+  }
+  if (b.dataset.tact === 'locate') return startPicking({ type: 'tienda', id }, `Toca el mapa para ubicar: ${t.nombre}`);
+  if (b.dataset.tact === 'edit') return openTiendaModal(t);
+  if (b.dataset.tact === 'delete') {
+    if (!confirm(`¿Eliminar la tienda "${t.nombre}"?`)) return;
+    const { data, error } = await db.from('tiendas').delete().eq('id', id).select();
+    if (error || !data.length) return toast('No se pudo eliminar (¿tienes permiso?)');
+    toast('Tienda eliminada'); loadTiendas(false);
+  }
+});
+
+// ---- Agregar / editar una tienda ----
+function openTiendaModal(t) {
+  editingTiendaId = t ? t.id : null;
+  $('tiTitle').textContent = t ? 'Editar tienda' : 'Agregar tienda';
+  $('tiNombre').value = t?.nombre ?? ''; $('tiDir').value = t?.direccion ?? ''; $('tiDepto').value = t?.departamento ?? '';
+  $('tiTel').value = t?.telefono ?? ''; $('tiHorario').value = t?.horario ?? ''; $('tiDesc').value = t?.descripcion ?? '';
+  $('tiLat').value = t && placed(t) ? t.lat : ''; $('tiLng').value = t && placed(t) ? t.lng : '';
+  $('tiError').textContent = ''; $('tiendaModal').hidden = false;
+}
+function cerrarTiendaModal() { $('tiendaModal').hidden = true; if (tempMarker) { map.removeLayer(tempMarker); tempMarker = null; } }
+
+async function guardarTienda() {
+  const lat = $('tiLat').value === '' ? null : parseFloat($('tiLat').value);
+  const lng = $('tiLng').value === '' ? null : parseFloat($('tiLng').value);
+  const row = { nombre: $('tiNombre').value.trim(), direccion: $('tiDir').value.trim() || null, departamento: $('tiDepto').value.trim() || null,
+                telefono: $('tiTel').value.trim() || null, horario: $('tiHorario').value.trim() || null, descripcion: $('tiDesc').value.trim() || null, lat, lng };
+  const fail = (m) => { $('tiError').textContent = m; };
+  if (!row.nombre) return fail('Escribe el nombre de la tienda.');
+  if ((lat === null) !== (lng === null) || (lat !== null && !(lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180)))
+    return fail('Latitud y longitud deben ir juntas y ser válidas (o dejar ambas vacías para ubicarla después).');
+  const q = editingTiendaId
+    ? db.from('tiendas').update(row).eq('id', editingTiendaId)
+    : db.from('tiendas').insert({ ...row, created_by: user?.id ?? null });
+  const { data, error } = await q.select();
+  if (error) return fail(error.code === '23505' ? 'Ya existe una tienda con ese nombre y esa dirección.' : 'No se pudo guardar: ' + error.message);
+  if (!data?.length) return fail('No se pudo guardar (¿tienes permiso?).');
+  cerrarTiendaModal(); toast('Tienda guardada'); loadTiendas(false);
+}
+$('tAddBtn').onclick = () => openTiendaModal(null);
+$('tiPick').onclick = () => startPicking({ type: 'tiendaForm' });
+$('tiCancel').onclick = cerrarTiendaModal;
+$('tiSave').onclick = guardarTienda;
+
+// ---- Importar lista de tiendas (copiada de Excel, con encabezados) ----
+const CAMPOS_TIENDA = {
+  nombre: ['nombre', 'tienda', 'sucursal', 'agencia', 'punto de venta'], direccion: ['direccion', 'dir'],
+  departamento: ['departamento', 'depto'], telefono: ['telefono', 'tel', 'celular'], horario: ['horario'], descripcion: ['descripcion', 'atencion', 'observaciones', 'servicios'],
+  lat: ['latitud', 'lat'], lng: ['longitud', 'lng', 'lon', 'long'],
+};
+const campoDe = (h) => Object.keys(CAMPOS_TIENDA).find(k => CAMPOS_TIENDA[k].some(x => h === x || h.startsWith(x + ' ')));
+const enGuatemala = (lat, lng) => lat >= 13.5 && lat <= 18.2 && lng >= -92.5 && lng <= -88;
+const aNumero = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
+
+function parseTiendas(text) {
+  const lineas = text.split(/\r?\n/).filter(l => l.trim() !== '');
+  const vacio = (error) => ({ filas: [], avisos: [], error });
+  if (!lineas.length) return vacio('Pega la lista de tiendas, con su fila de encabezados.');
+  const cols = {};
+  lineas[0].split('\t').forEach((h, i) => { const k = campoDe(quitarTildes(h)); if (k && !(k in cols)) cols[k] = i; });
+  if (!('nombre' in cols)) return vacio(lineas[0].includes('\t')
+    ? 'No encontré la columna "Nombre" en la primera fila. Incluye la fila de encabezados al copiar.'
+    : 'Copia las celdas directamente desde Excel (con la fila de encabezados), no texto suelto.');
+  const filas = [], avisos = [];
+  lineas.slice(1).forEach((linea, i) => {
+    const c = linea.split('\t'), val = (k) => (k in cols ? (c[cols[k]] ?? '').trim() : '');
+    const nombre = val('nombre');
+    if (!nombre) { if (c.some(x => x.trim())) avisos.push(`Fila ${i + 2}: no tiene nombre, se omite.`); return; }
+    let lat = aNumero(val('lat')), lng = aNumero(val('lng'));
+    if ((lat === null) !== (lng === null)) { avisos.push(`Fila ${i + 2} (${nombre}): falta la latitud o la longitud; queda por ubicar.`); lat = lng = null; }
+    else if (lat !== null && !enGuatemala(lat, lng)) { avisos.push(`Fila ${i + 2} (${nombre}): las coordenadas no están en Guatemala (¿invertidas o sin signo menos?); queda por ubicar.`); lat = lng = null; }
+    const d = val('departamento');
+    filas.push({ nombre, direccion: val('direccion') || null, departamento: d ? (DEPT_MAP.get(quitarTildes(d)) ?? d) : null,
+                 telefono: val('telefono') || null, horario: val('horario') || null, descripcion: val('descripcion') || null, lat, lng });
+  });
+  return { filas, avisos };
+}
+
+function resumenTiendasHtml(d, avisos) {
+  const li = (n, t) => `<li><b>${n}</b> ${t}</li>`;
+  return `<ul class="sum">
+    ${li(d.filas_recibidas, 'filas leídas' + (d.repetidas_en_lista ? ` (${d.repetidas_en_lista} repetidas, se ignoran)` : ''))}
+    ${li(d.ya_existian, 'ya existían (no se tocan)')}
+    ${li(d.nuevas, 'nuevas por registrar' + (d.nuevas ? ` — ${d.con_ubicacion} con ubicación, ${d.sin_ubicar} por ubicar` : ''))}
+  </ul>${avisos.length ? `<div class="warnbox"><b>Revisar:</b><br>${avisos.map(esc).join('<br>')}</div>` : ''}`;
+}
+
+async function revisarTiendas() {
+  $('tiImpError').textContent = ''; $('tiImpPreview').innerHTML = ''; $('tiImpConfirm').hidden = true; pendingTiendas = null;
+  const r = parseTiendas($('tiImpText').value);
+  if (r.error) { $('tiImpError').textContent = r.error; return; }
+  if (!r.filas.length) { $('tiImpError').textContent = 'No encontré ninguna tienda con nombre.'; $('tiImpPreview').innerHTML = r.avisos.length ? `<div class="warnbox">${r.avisos.map(esc).join('<br>')}</div>` : ''; return; }
+  pendingTiendas = r.filas;
+  const { data, error } = await db.rpc('importar_tiendas', { filas: pendingTiendas, solo_simular: true });
+  if (error) { pendingTiendas = null; $('tiImpError').textContent = 'No se pudo revisar: ' + error.message; return; }
+  $('tiImpPreview').innerHTML = resumenTiendasHtml(data, r.avisos);
+  $('tiImpConfirm').hidden = !data.nuevas;
+  if (!data.nuevas) toast('No hay tiendas nuevas que importar');
+}
+async function confirmarTiendas() {
+  if (!pendingTiendas) return;
+  const { data, error } = await db.rpc('importar_tiendas', { filas: pendingTiendas, solo_simular: false });
+  if (error) { $('tiImpError').textContent = 'No se pudo importar: ' + error.message; return; }
+  $('tiImportModal').hidden = true; toast(`Importadas: ${data.nuevas} tiendas`); loadTiendas(true);
+}
+$('tImportBtn').onclick = () => {
+  $('tiImpText').value = ''; $('tiImpPreview').innerHTML = ''; $('tiImpError').textContent = '';
+  $('tiImpConfirm').hidden = true; pendingTiendas = null; $('tiImportModal').hidden = false; $('tiImpText').focus();
+};
+$('tiImpCancel').onclick = () => $('tiImportModal').hidden = true;
+$('tiImpText').addEventListener('input', () => { pendingTiendas = null; $('tiImpConfirm').hidden = true; $('tiImpPreview').innerHTML = ''; });
+$('tiImpReview').onclick = revisarTiendas;
+$('tiImpConfirm').onclick = confirmarTiendas;
+
+// ============================================================
+// COBERTURA (capas de polígonos GeoJSON; cada capa se enciende por separado)
+// ============================================================
+let capas = [];
+const capaLayers = new Map(), capasOn = new Set();
+
+async function loadCapas() {
+  const { data, error } = await db.from('cobertura_capas').select('id,nombre,tecnologia,color,elementos,solo_personal')
+    .order('tecnologia', { ascending: true }).order('nombre', { ascending: true });
+  if (error) { toast('No se pudieron cargar las capas: ' + error.message); return; }
+  capas = data;
+  for (const [id, lyr] of [...capaLayers]) if (!capas.some(c => c.id === id)) { gCobertura.removeLayer(lyr); capaLayers.delete(id); capasOn.delete(id); }
+  renderCapas();
+}
+
+function renderCapas() {
+  $('cStaffActions').hidden = role !== 'admin';
+  $('cList').innerHTML = capas.length ? capas.map(c => `
+    <div class="crow" data-cid="${c.id}">
+      <input type="checkbox" id="cap${c.id}" data-capa="${c.id}" ${capasOn.has(c.id) ? 'checked' : ''}>
+      <div class="cinfo">
+        <label class="cname" for="cap${c.id}"><span class="swatch" style="background:${esc(c.color)}"></span>${esc(c.nombre)}${c.tecnologia ? `<span class="tag">${esc(c.tecnologia)}</span>` : ''}${c.solo_personal ? '<span class="tag">Solo personal</span>' : ''}</label>
+        <div class="csub">${c.elementos} figura${c.elementos === 1 ? '' : 's'}</div>
+      </div>
+      ${role === 'admin' ? '<button class="mini danger" data-cdel="1">Eliminar</button>' : ''}
+    </div>`).join('') : '<div class="empty">Aún no hay capas de cobertura cargadas.</div>';
+}
+
+async function toggleCapa(id, on) {
+  const c = capas.find(x => x.id === id); if (!c) return;
+  if (!on) { const l = capaLayers.get(id); if (l) gCobertura.removeLayer(l); capasOn.delete(id); return; }
+  capasOn.add(id);
+  let lyr = capaLayers.get(id), primera = false;
+  if (!lyr) {
+    toast('Cargando capa…');
+    const { data, error } = await db.from('cobertura_capas').select('geojson').eq('id', id).single();
+    if (error) { capasOn.delete(id); renderCapas(); return toast('No se pudo cargar la capa: ' + error.message); }
+    if (!capasOn.has(id)) return;                      // la apagaron mientras cargaba
+    lyr = L.geoJSON(data.geojson, {
+      style: { color: c.color, weight: 1, fillColor: c.color, fillOpacity: 0.3 },
+      onEachFeature: (f, l) => l.bindTooltip(esc(f.properties?.name || f.properties?.nombre || f.properties?.NAME || c.nombre), { sticky: true }),
+    });
+    capaLayers.set(id, lyr); primera = true;
+  }
+  gCobertura.addLayer(lyr);
+  if (primera) { const b = lyr.getBounds(); if (b && b.isValid()) map.fitBounds(b.pad(0.1)); }
+}
+
+$('cList').addEventListener('change', (e) => { const cb = e.target.closest('[data-capa]'); if (cb) toggleCapa(Number(cb.dataset.capa), cb.checked); });
+$('cList').addEventListener('click', async (e) => {
+  if (!e.target.closest('[data-cdel]')) return;
+  const id = Number(e.target.closest('[data-cid]').dataset.cid), c = capas.find(x => x.id === id);
+  if (!c || !confirm(`¿Eliminar la capa "${c.nombre}"? Esta acción no se puede deshacer.`)) return;
+  const { data, error } = await db.from('cobertura_capas').delete().eq('id', id).select('id');
+  if (error || !data.length) return toast('No se pudo eliminar (¿tienes permiso de administrador?)');
+  toast('Capa eliminada'); loadCapas();
+});
+
+// ---- Subir una capa ----
+function primerPar(co) { while (Array.isArray(co) && Array.isArray(co[0])) co = co[0]; return Array.isArray(co) && co.length >= 2 ? co : null; }
+function validarGeoJSON(obj) {
+  if (!obj || typeof obj !== 'object' || !obj.type) return { ok: false, error: 'El archivo no parece un GeoJSON válido.' };
+  let geoms = obj.type === 'FeatureCollection' ? (obj.features || []).map(f => f && f.geometry)
+            : obj.type === 'Feature' ? [obj.geometry] : [obj];
+  geoms = geoms.filter(g => g && g.type && (g.coordinates || g.geometries));
+  if (!geoms.length) return { ok: false, error: 'El GeoJSON no trae ninguna figura (polígono, línea o punto).' };
+  const par = primerPar((geoms.find(g => g.coordinates) || {}).coordinates);
+  if (par && Math.abs(par[0]) <= 90 && Math.abs(par[1]) > 90 && Math.abs(par[1]) <= 180)
+    return { ok: false, error: 'La latitud y la longitud parecen estar invertidas: GeoJSON usa el orden [longitud, latitud]. Corrígelo y vuelve a subirlo.' };
+  if (!par || !(Math.abs(par[0]) <= 180 && Math.abs(par[1]) <= 90))
+    return { ok: false, error: 'Las coordenadas no parecen estar en longitud/latitud (WGS84). Si vienen en metros (UTM), conviértelas a WGS84 (EPSG:4326) antes de subirlas.' };
+  return { ok: true, elementos: geoms.length, fueraDeGT: !enGuatemala(par[1], par[0]) };   // GeoJSON ordena [longitud, latitud]
+}
+
+async function guardarCapa() {
+  const fail = (m) => { $('caError').textContent = m; };
+  $('caError').textContent = '';
+  const f = $('caFile').files?.[0], nombre = $('caNombre').value.trim();
+  if (!nombre) return fail('Escribe un nombre para la capa.');
+  if (!f) return fail('Elige el archivo GeoJSON.');
+  if (f.size > 4000000) return fail('El archivo pesa más de 4 MB. Simplifícalo (por ejemplo en mapshaper.org o QGIS) y vuelve a intentarlo.');
+  let obj; try { obj = JSON.parse(await f.text()); } catch { return fail('No se pudo leer el archivo: no es un JSON válido.'); }
+  const v = validarGeoJSON(obj);
+  if (!v.ok) return fail(v.error);
+  if (v.fueraDeGT && !confirm('La primera figura no está dentro de Guatemala (¿latitud y longitud invertidas?). ¿Subirla de todas formas?')) return;
+  $('caSave').disabled = true;
+  try {
+    const { data, error } = await db.from('cobertura_capas').insert({
+      nombre, tecnologia: $('caTec').value.trim() || null, color: $('caColor').value, elementos: v.elementos,
+      solo_personal: $('caPriv').checked, geojson: obj, created_by: user?.id ?? null }).select('id');
+    if (error || !data?.length) return fail('No se pudo subir: ' + (error?.message || 'sin permiso de administrador'));
+    $('capaModal').hidden = true; toast('Capa subida'); loadCapas();
+  } finally { $('caSave').disabled = false; }
+}
+$('cAddBtn').onclick = () => { ['caNombre', 'caTec'].forEach(i => $(i).value = ''); $('caFile').value = ''; $('caPriv').checked = false; $('caError').textContent = ''; $('capaModal').hidden = false; };
+$('caCancel').onclick = () => $('capaModal').hidden = true;
+$('caSave').onclick = guardarCapa;
+
 // ---------- Tiempo real ----------
 let rtTimer, rtChannel = null;
 function setRealtime(on) {
@@ -663,13 +1281,14 @@ function setRealtime(on) {
 }
 // Los visitantes no tienen permiso sobre la tabla completa, así que no reciben
 // eventos en vivo: su mapa se actualiza solo cada 20 segundos.
-setInterval(() => { if (!isStaff() && !document.hidden && lastStaff !== null) loadZones(false); }, 20000);
+setInterval(() => { if (document.hidden || lastFull === null) return; if (!puedeVerCeldas()) loadZones(false); loadConfig(); }, 20000);
 
 // ---------- Arranque ----------
 if (SUPABASE_URL.includes('TU-PROYECTO') || SUPABASE_ANON_KEY.includes('TU-ANON-KEY')) {
   $('list').innerHTML = '<div class="empty">Falta pegar tu <b>SUPABASE_ANON_KEY</b> al inicio del script (y revisar <b>SUPABASE_URL</b>).</div>';
 } else {
   refreshSession();
+  loadConfig();
 }
 </script>
 </body>
