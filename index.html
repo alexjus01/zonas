@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Política de seguridad de contenido: la página solo puede cargar código y datos de estos sitios.
+     Si algo dejara de funcionar tras publicarla, borra esta línea para comprobar si es la causa. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>Radar de Zonas</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -166,7 +169,7 @@
     </div>
     <div class="view" id="viewZonas">
     <div class="search">
-      <input id="searchInput" type="search" placeholder="Buscar zona, referencia o departamento…" autocomplete="off">
+      <input id="searchInput" maxlength="100" type="search" placeholder="Buscar zona, referencia o departamento…" autocomplete="off">
       <button id="searchClear" aria-label="Limpiar búsqueda" hidden>&times;</button>
     </div>
     <div class="count" id="count"></div>
@@ -185,7 +188,7 @@
 
     <div class="view" id="viewTiendas" hidden>
       <div class="search">
-        <input id="tSearch" type="search" placeholder="Buscar tienda, dirección o departamento…" autocomplete="off">
+        <input id="tSearch" maxlength="100" type="search" placeholder="Buscar tienda, dirección o departamento…" autocomplete="off">
         <button id="tSearchClear" aria-label="Limpiar búsqueda" hidden>&times;</button>
       </div>
       <div class="count" id="tCount"></div>
@@ -209,14 +212,14 @@
     <div id="map"></div>
     <div class="map-search" id="mapSearch">
       <div class="ms-row">
-        <input id="msInput" type="search" placeholder="Buscar lugar, coordenadas o enlace de Google Maps" autocomplete="off">
+        <input id="msInput" maxlength="2000" type="search" placeholder="Buscar lugar, coordenadas o enlace de Google Maps" autocomplete="off">
         <button id="msBtn">Buscar</button>
       </div>
       <div class="results" id="msResults" hidden></div>
     </div>
     <div class="coord-readout mono" id="coordReadout" hidden></div>
     <div class="hint" id="hint" hidden><span id="hintText">Toca el mapa para fijar la ubicación</span>
-      <input id="geoInput" type="search" placeholder="Buscar lugar (ej. centro comercial)…" autocomplete="off">
+      <input id="geoInput" maxlength="2000" type="search" placeholder="Buscar lugar (ej. centro comercial)…" autocomplete="off">
       <button id="geoBtn">Ir</button>
       <button id="hintCancel">Cancelar</button>
       <div class="results hint-results" id="geoResults" hidden></div>
@@ -228,8 +231,8 @@
 <div class="overlay" id="loginModal" hidden>
   <div class="modal">
     <h2>Acceso personal</h2>
-    <div class="field"><label for="lEmail">Correo</label><input id="lEmail" type="email" autocomplete="username"></div>
-    <div class="field"><label for="lPass">Contraseña</label><input id="lPass" type="password" autocomplete="current-password"></div>
+    <div class="field"><label for="lEmail">Correo</label><input id="lEmail" maxlength="254" type="email" autocomplete="username"></div>
+    <div class="field"><label for="lPass">Contraseña</label><input id="lPass" maxlength="128" type="password" autocomplete="current-password"></div>
     <div class="error" id="loginError"></div>
     <div class="modal-actions"><button class="btn" id="loginCancel">Cancelar</button><button class="btn primary" id="loginSubmit">Entrar</button></div>
   </div>
@@ -240,12 +243,12 @@
   <div class="modal">
     <h2>Reportar incidencia</h2>
     <div class="row">
-      <div class="field"><label for="zDept">Departamento</label><input id="zDept" list="deptList" placeholder="Guatemala">
+      <div class="field"><label for="zDept">Departamento</label><input id="zDept" maxlength="60" list="deptList" placeholder="Guatemala">
         <datalist id="deptList"><option>Alta Verapaz</option><option>Baja Verapaz</option><option>Chimaltenango</option><option>Chiquimula</option><option>El Progreso</option><option>Escuintla</option><option>Guatemala</option><option>Huehuetenango</option><option>Izabal</option><option>Jalapa</option><option>Jutiapa</option><option>Petén</option><option>Quetzaltenango</option><option>Quiché</option><option>Retalhuleu</option><option>Sacatepéquez</option><option>San Marcos</option><option>Santa Rosa</option><option>Sololá</option><option>Suchitepéquez</option><option>Totonicapán</option><option>Zacapa</option></datalist></div>
-      <div class="field"><label for="zCelda">Celda</label><input id="zCelda" placeholder="GUA-0231"></div>
+      <div class="field"><label for="zCelda">Celda</label><input id="zCelda" maxlength="30" placeholder="GUA-0231"></div>
     </div>
-    <div class="field"><label for="zLugar">Lugar</label><input id="zLugar" placeholder="Zona 10 — Oakland"></div>
-    <div class="field"><label for="zRef">Punto de referencia (opcional)</label><input id="zRef" placeholder="A 3 cuadras de la iglesia, 2da avenida"></div>
+    <div class="field"><label for="zLugar">Lugar</label><input id="zLugar" maxlength="200" placeholder="Zona 10 — Oakland"></div>
+    <div class="field"><label for="zRef">Punto de referencia (opcional)</label><input id="zRef" maxlength="300" placeholder="A 3 cuadras de la iglesia, 2da avenida"></div>
     <button class="btn" id="pickBtn" style="width:100%;margin-bottom:12px;">📍 Fijar ubicación en el mapa</button>
     <div class="row">
       <div class="field"><label for="zLat">Latitud</label><input class="mono" id="zLat" type="number" step="any" placeholder="-16.5000"></div>
@@ -283,12 +286,12 @@
     <div class="ulist" id="usersList"></div>
     <h3>Nuevo usuario</h3>
     <div class="row">
-      <div class="field"><label for="uNombre">Nombre</label><input id="uNombre" autocomplete="off" placeholder="Ana Pérez"></div>
+      <div class="field"><label for="uNombre">Nombre</label><input id="uNombre" maxlength="120" autocomplete="off" placeholder="Ana Pérez"></div>
       <div class="field"><label for="uRol">Rol</label><select id="uRol"></select></div>
     </div>
-    <div class="field"><label for="uEmail">Correo</label><input id="uEmail" type="email" autocomplete="off" placeholder="ana@empresa.com"></div>
+    <div class="field"><label for="uEmail">Correo</label><input id="uEmail" maxlength="254" type="email" autocomplete="off" placeholder="ana@empresa.com"></div>
     <div class="field"><label for="uPass">Contraseña temporal (mínimo 8 caracteres)</label>
-      <div class="pwrow"><input class="mono" id="uPass" autocomplete="off"><button class="btn" id="uGen" type="button">Generar</button></div></div>
+      <div class="pwrow"><input class="mono" id="uPass" maxlength="128" autocomplete="off"><button class="btn" id="uGen" type="button">Generar</button></div></div>
     <div class="error" id="usersError"></div>
     <div id="usersOk"></div>
     <div class="modal-actions"><button class="btn" id="usersClose">Cerrar</button><button class="btn primary" id="uCreate">Crear usuario</button></div>
@@ -299,8 +302,8 @@
 <div class="overlay" id="pwdModal" hidden>
   <div class="modal">
     <h2>Cambiar mi contraseña</h2>
-    <div class="field"><label for="pNew">Contraseña nueva (mínimo 8 caracteres)</label><input id="pNew" type="password" autocomplete="new-password"></div>
-    <div class="field"><label for="pNew2">Repítela</label><input id="pNew2" type="password" autocomplete="new-password"></div>
+    <div class="field"><label for="pNew">Contraseña nueva (mínimo 8 caracteres)</label><input id="pNew" maxlength="128" type="password" autocomplete="new-password"></div>
+    <div class="field"><label for="pNew2">Repítela</label><input id="pNew2" maxlength="128" type="password" autocomplete="new-password"></div>
     <div class="error" id="pwdError"></div>
     <div class="modal-actions"><button class="btn" id="pwdCancel">Cancelar</button><button class="btn primary" id="pwdSave">Guardar</button></div>
   </div>
@@ -310,14 +313,14 @@
 <div class="overlay" id="tiendaModal" hidden>
   <div class="modal">
     <h2 id="tiTitle">Agregar tienda</h2>
-    <div class="field"><label for="tiNombre">Nombre</label><input id="tiNombre" placeholder="Nombre de la tienda"></div>
-    <div class="field"><label for="tiDir">Dirección</label><input id="tiDir" placeholder="Calle, zona, municipio"></div>
+    <div class="field"><label for="tiNombre">Nombre</label><input id="tiNombre" maxlength="150" placeholder="Nombre de la tienda"></div>
+    <div class="field"><label for="tiDir">Dirección</label><input id="tiDir" maxlength="300" placeholder="Calle, zona, municipio"></div>
     <div class="row">
-      <div class="field"><label for="tiDepto">Departamento</label><input id="tiDepto" list="deptList" placeholder="Guatemala"></div>
-      <div class="field"><label for="tiTel">Teléfono</label><input id="tiTel"></div>
+      <div class="field"><label for="tiDepto">Departamento</label><input id="tiDepto" maxlength="60" list="deptList" placeholder="Guatemala"></div>
+      <div class="field"><label for="tiTel">Teléfono</label><input id="tiTel" maxlength="40"></div>
     </div>
-    <div class="field"><label for="tiHorario">Horario</label><input id="tiHorario" placeholder="Lun a Dom 10:00–20:00"></div>
-    <div class="field"><label for="tiDesc">Descripción / atención</label><textarea id="tiDesc" rows="3" placeholder="Qué se atiende, indicaciones, avisos de cierre…"></textarea></div>
+    <div class="field"><label for="tiHorario">Horario</label><input id="tiHorario" maxlength="200" placeholder="Lun a Dom 10:00–20:00"></div>
+    <div class="field"><label for="tiDesc">Descripción / atención</label><textarea id="tiDesc" maxlength="1000" rows="3" placeholder="Qué se atiende, indicaciones, avisos de cierre…"></textarea></div>
     <button class="btn" id="tiPick" type="button" style="width:100%;margin-bottom:12px;">📍 Fijar ubicación en el mapa</button>
     <div class="row">
       <div class="field"><label for="tiLat">Latitud</label><input class="mono" id="tiLat" type="number" step="any"></div>
@@ -345,9 +348,9 @@
   <div class="modal">
     <h2>Subir capa de cobertura</h2>
     <p class="help">Archivo GeoJSON con figuras en longitud/latitud (WGS84). Conviene que pese menos de 4 MB; si pesa más, simplifícalo antes de subirlo.</p>
-    <div class="field"><label for="caNombre">Nombre de la capa</label><input id="caNombre" placeholder="Cobertura 4G"></div>
+    <div class="field"><label for="caNombre">Nombre de la capa</label><input id="caNombre" maxlength="100" placeholder="Cobertura 4G"></div>
     <div class="row">
-      <div class="field"><label for="caTec">Tecnología</label><input id="caTec" list="tecList" placeholder="4G"><datalist id="tecList"><option>5G</option><option>4G</option><option>3G</option><option>2G</option></datalist></div>
+      <div class="field"><label for="caTec">Tecnología</label><input id="caTec" maxlength="30" list="tecList" placeholder="4G"><datalist id="tecList"><option>5G</option><option>4G</option><option>3G</option><option>2G</option></datalist></div>
       <div class="field"><label for="caColor">Color</label><input id="caColor" type="color" value="#1F6F78"></div>
     </div>
     <div class="field"><label for="caFile">Archivo (.geojson o .json)</label><input id="caFile" type="file" accept=".geojson,.json,application/geo+json,application/json"></div>
@@ -375,18 +378,27 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
+// Anti-clickjacking: si esta página se carga dentro de otra (para engañar con botones invisibles), se oculta y se abre sola.
+if (window.top !== window.self) { document.documentElement.style.display = 'none'; try { window.top.location = window.self.location; } catch (e) { /* bloqueado: queda oculta */ } }
+
 // ============================================================
 // CONFIGURACIÓN
 // ============================================================
 const SUPABASE_URL = 'https://ivstasvfatnybsfszrcw.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml2c3Rhc3ZmYXRueWJzZnN6cmN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNzQ5MjYsImV4cCI6MjEwNTc1MDkyNn0.cq2OVXpgkeFVaIwWd30nE-xqc-M37x-dJTbVO-oZDMU';
 
-// Nombre con el que publicaste la función de usuarios en Supabase (Edge Functions)
+// Edge Functions
 const FUNCION_USUARIOS = 'smooth-handler';
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = (id) => document.getElementById(id);
 const LABEL = { afectada: 'Afectada', revision: 'En revisión', resuelta: 'Resuelta' };
+// Valores que se usan dentro de atributos HTML: solo pasan los conocidos (el escape de texto no basta en estos lugares).
+const estadoSeguro = (e) => (e in LABEL && Object.prototype.hasOwnProperty.call(LABEL, e)) ? e : 'afectada';
+const colorSeguro = (c) => /^#[0-9a-fA-F]{6}$/.test(String(c)) ? String(c) : '#1F6F78';
+// Contraseñas: la misma regla que aplica la función del servidor (10 a 128 caracteres, con letra y número).
+const claveValida = (p) => typeof p === 'string' && p.length >= 10 && p.length <= 128 && /[A-Za-z]/.test(p) && /\d/.test(p);
+const MSG_CLAVE = 'La contraseña debe tener entre 10 y 128 caracteres, con al menos una letra y un número.';
 
 let zones = [], role = null, user = null, searchTerm = '', reqId = 0, onlyUnplaced = false;
 // Personal = ve el código de celda, actualiza, ubica e importa. Soporte RAC solo reporta zonas.
@@ -456,7 +468,7 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
 const gZonas = L.layerGroup().addTo(map), gTiendas = L.layerGroup(), gCobertura = L.layerGroup();
 let mode = 'zonas';
 
-const dotIcon = (cls) => L.divIcon({ className: '', html: `<div class="dot ${cls}"></div>`, iconSize: [16, 16], iconAnchor: [8, 8] });
+const dotIcon = (cls) => L.divIcon({ className: '', html: `<div class="dot ${['afectada', 'revision', 'resuelta', 'tienda', 'temp', 'consulta'].includes(cls) ? cls : ''}"></div>`, iconSize: [16, 16], iconAnchor: [8, 8] });
 
 const PICK_MODAL = { form: 'zoneModal', tiendaForm: 'tiendaModal' };   // formularios que se ocultan mientras eliges el punto
 
@@ -526,7 +538,7 @@ function render(fit) {
     <div class="card" data-id="${z.id}">
       <div class="card-top">
         <div><div class="place">${esc(z.lugar)}</div><div class="sub">${esc(z.departamento)}${z.celda ? ` · Celda <span class="mono">${esc(z.celda)}</span>` : ''}</div></div>
-        <span class="badge ${z.estado}">${LABEL[z.estado]}</span>
+        <span class="badge ${estadoSeguro(z.estado)}">${LABEL[estadoSeguro(z.estado)]}</span>
       </div>
       ${z.referencia ? `<div class="ref">📍 ${esc(z.referencia)}</div>` : ''}
       <div class="coords mono">${placed(z) ? `${z.lat.toFixed(5)}, ${z.lng.toFixed(5)}` : 'Ubicación pendiente'}</div>
@@ -542,11 +554,11 @@ function render(fit) {
   gZonas.clearLayers(); markers.clear();
   const conUbicacion = zones.filter(placed);
   conUbicacion.forEach(z => {
-    const m = L.marker([z.lat, z.lng], { icon: dotIcon(z.estado) }).addTo(gZonas);
+    const m = L.marker([z.lat, z.lng], { icon: dotIcon(estadoSeguro(z.estado)) }).addTo(gZonas);
     m.bindPopup(`<div class="pop-title">${esc(z.lugar)}</div>
       <div class="pop-row">${esc(z.departamento)}${z.celda ? ` · Celda ${esc(z.celda)}` : ''}</div>
       ${z.referencia ? `<div class="pop-row">📍 ${esc(z.referencia)}</div>` : ''}
-      <div class="pop-row"><span class="badge ${z.estado}">${LABEL[z.estado]}</span></div>
+      <div class="pop-row"><span class="badge ${estadoSeguro(z.estado)}">${LABEL[estadoSeguro(z.estado)]}</span></div>
       <div class="pop-row"><button class="mini" data-act="copy" data-lat="${z.lat}" data-lng="${z.lng}">Copiar ${z.lat.toFixed(5)}, ${z.lng.toFixed(5)}</button></div>`);
     markers.set(z.id, m);
   });
@@ -561,7 +573,7 @@ async function copyText(text) {
 
 document.addEventListener('click', async (e) => {
   const el = e.target.closest('[data-act]');
-  if (el && el.dataset.act === 'quitar-punto') { e.stopPropagation(); if (consultaMarker) { map.removeLayer(consultaMarker); consultaMarker = null; } return; }
+  if (el && el.dataset.act === 'quitar-punto') { e.stopPropagation(); borrarContorno(); if (consultaMarker) { map.removeLayer(consultaMarker); consultaMarker = null; } return; }
   if (el && el.dataset.act === 'copy') { e.stopPropagation(); return copyText(`${el.dataset.lat}, ${el.dataset.lng}`); }
   if (el && el.dataset.act === 'locate') {
     e.stopPropagation();
@@ -707,7 +719,9 @@ function summaryHtml(d, avisos) {
 
 $('impReview').onclick = async () => {
   $('impError').textContent = ''; $('impPreview').innerHTML = ''; $('impConfirm').hidden = true;
+  if ($('impText').value.length > 400000) { $('impError').textContent = 'El texto pegado es demasiado grande. Divide el reporte en partes.'; return; }
   const { filas, avisos } = parseReporte($('impText').value);
+  if (filas.length > 3000) { $('impError').textContent = 'El reporte tiene más de 3000 filas. Divídelo en partes.'; return; }
   if (!filas.length) {
     $('impError').textContent = 'No encontré filas válidas. Pega el reporte tal cual (Departamento, Celda, Lugar).';
     if (avisos.length) $('impPreview').innerHTML = `<div class="warnbox">${avisos.map(esc).join('<br>')}</div>`;
@@ -744,7 +758,9 @@ async function adminCall(body) {
 }
 function generarClave(n = 12) {
   const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
-  return Array.from(crypto.getRandomValues(new Uint32Array(n)), v => abc[v % abc.length]).join('');
+  let c;
+  do { c = Array.from(crypto.getRandomValues(new Uint32Array(n)), v => abc[v % abc.length]).join(''); } while (!claveValida(c));   // siempre con letra y número
+  return c;
 }
 const ROL_LABEL = { soporte_rac: 'Soporte RAC', supervisor: 'Supervisor', coordinador: 'Coordinador', admin: 'Administrador' };
 const RANGO = { soporte_rac: 1, supervisor: 2, coordinador: 3, admin: 4 };       // de menor a mayor
@@ -830,7 +846,7 @@ $('uCreate').onclick = async () => {
   $('usersError').textContent = ''; $('usersOk').innerHTML = '';
   const body = { accion: 'crear', nombre: $('uNombre').value.trim(), email: $('uEmail').value.trim(), password: $('uPass').value, role: $('uRol').value };
   if (!body.nombre || !body.email) { $('usersError').textContent = 'Escribe el nombre y el correo.'; return; }
-  if (body.password.length < 8) { $('usersError').textContent = 'La contraseña debe tener al menos 8 caracteres (puedes usar “Generar”).'; return; }
+  if (!claveValida(body.password)) { $('usersError').textContent = MSG_CLAVE + ' Puedes usar “Generar”.'; return; }
   $('uCreate').disabled = true;
   try {
     await adminCall(body);
@@ -849,6 +865,7 @@ $('usersList').addEventListener('click', async (e) => {
     if (act === 'clave') {
       const pw = prompt(`Contraseña temporal nueva para ${email} (mínimo 8 caracteres).\nPuedes usar esta o escribir otra:`, generarClave());
       if (pw === null) return;
+      if (!claveValida(pw.trim())) { $('usersError').textContent = MSG_CLAVE; return; }
       await adminCall({ accion: 'restablecer_clave', id, password: pw.trim() });
       $('usersOk').innerHTML = `<div class="okbox"><b>Contraseña actualizada.</b><br>Correo: <b>${esc(email)}</b><br>Contraseña temporal: <b>${esc(pw.trim())}</b></div>`;
     }
@@ -874,7 +891,7 @@ $('pwdBtn').onclick = () => { $('pNew').value = ''; $('pNew2').value = ''; $('pw
 $('pwdCancel').onclick = () => $('pwdModal').hidden = true;
 $('pwdSave').onclick = async () => {
   const a = $('pNew').value, b = $('pNew2').value;
-  if (a.length < 8) { $('pwdError').textContent = 'Mínimo 8 caracteres.'; return; }
+  if (!claveValida(a)) { $('pwdError').textContent = MSG_CLAVE; return; }
   if (a !== b) { $('pwdError').textContent = 'Las dos contraseñas no coinciden.'; return; }
   const { error } = await db.auth.updateUser({ password: a });
   if (error) { $('pwdError').textContent = 'No se pudo cambiar: ' + error.message; return; }
@@ -900,6 +917,7 @@ $('tabTiendas').onclick = () => setMode('tiendas');
 $('tabCobertura').onclick = () => setMode('cobertura');
 
 // ---------- Ajustes: qué pestañas se muestran y a quién ----------
+const CLAVES_CONFIG = ['pestana_tiendas', 'pestana_cobertura', 'celdas_visibles'];
 let config = { pestana_tiendas: 'off', pestana_cobertura: 'off', celdas_visibles: 'admin' };     // sin datos, todo apagado
 const ESTADO_PESTANA = { off: 'apagada', staff: 'solo personal', all: 'todos' };
 function pestanaVisible(k) {
@@ -920,7 +938,7 @@ function aplicarPestanas() {
 async function loadConfig() {
   const { data, error } = await db.from('app_config').select('clave,valor');
   if (error) return;                                                     // si no se puede leer, queda lo que ya había
-  (data || []).forEach(r => { config[r.clave] = r.valor; });
+  (data || []).forEach(r => { if (CLAVES_CONFIG.includes(r.clave)) config[r.clave] = String(r.valor).slice(0, 20); });   // solo ajustes conocidos
   aplicarVisibilidadCeldas(); aplicarPestanas();
 }
 // Si el ajuste "quién ve el código de celda" cambió lo que esta persona puede ver, se recargan las zonas.
@@ -960,10 +978,11 @@ function parseCoordenadas(txt) {
 function coordsDeEnlace(txt) {
   const t = String(txt).trim();
   if (!/^https?:\/\//i.test(t)) return null;
+  if (t.length > 2000) return { ok: false, error: 'Ese enlace es demasiado largo. Copia solo las coordenadas o el enlace completo de la barra de direcciones.' };
   let u = t; try { u = decodeURIComponent(t); } catch {}
   const n = '(-?\\d{1,3}\\.\\d+)';
   const m = u.match(new RegExp('!3d' + n + '!4d' + n))                                      // pin exacto de un lugar en Google Maps
-         || u.match(new RegExp('mlat=' + n + '.*?mlon=' + n, 'i'))                           // marcador exacto en OpenStreetMap
+         || u.match(new RegExp('mlat=' + n + '[^#]{0,200}?mlon=' + n, 'i'))                           // marcador exacto en OpenStreetMap
          || u.match(new RegExp('@' + n + ',' + n))                                           // centro del mapa en Google Maps
          || u.match(new RegExp('[?&](?:q|ll|query|destination|center)=' + n + '\\s*,\\s*' + n, 'i'))
          || u.match(new RegExp('#map=\\d+/' + n + '/' + n));                                 // centro del mapa en OpenStreetMap
@@ -1005,13 +1024,22 @@ function variantesBusqueda(q) {
   if (antesComa.length >= 3 && !out.includes(antesComa)) out.push(antesComa);
   return out.slice(0, 3);
 }
+// El contorno de un área llega de un tercero: solo se aceptan polígonos con números válidos y de tamaño razonable.
+const MAX_PUNTOS_CONTORNO = 4000;
+function contornoSeguro(g) {
+  if (!g || (g.type !== 'Polygon' && g.type !== 'MultiPolygon') || !Array.isArray(g.coordinates)) return null;
+  let n = 0;
+  const par = (a) => Array.isArray(a) && a.length >= 2 && typeof a[0] === 'number' && typeof a[1] === 'number' && Math.abs(a[0]) <= 180 && Math.abs(a[1]) <= 90;
+  const rec = (a, prof) => prof === 0 ? (++n <= MAX_PUNTOS_CONTORNO && par(a)) : (Array.isArray(a) && a.length > 0 && a.every((x) => rec(x, prof - 1)));
+  return rec(g.coordinates, g.type === 'Polygon' ? 2 : 3) ? { type: g.type, coordinates: g.coordinates } : null;
+}
 async function geocodificarVarios(q) {
   const vb = viewboxActual().join(',');
-  const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&dedupe=1&countrycodes=gt&accept-language=es&viewbox=' + vb + '&q=' + encodeURIComponent(q));
+  const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&dedupe=1&countrycodes=gt&accept-language=es&polygon_geojson=1&polygon_threshold=0.0003&viewbox=' + vb + '&q=' + encodeURIComponent(q));
   const j = await r.json();
   return j.map((x) => {
     const partes = String(x.display_name || '').split(',').map((t) => t.trim()).filter(Boolean);
-    return { tipo: '', titulo: partes[0] || x.name || 'Lugar encontrado', detalle: partes.slice(1, 4).join(', '), lat: parseFloat(x.lat), lng: parseFloat(x.lon) };
+    return { tipo: '', titulo: partes[0] || x.name || 'Lugar encontrado', detalle: partes.slice(1, 4).join(', '), lat: parseFloat(x.lat), lng: parseFloat(x.lon), contorno: contornoSeguro(x.geojson) };
   }).filter((x) => Number.isFinite(x.lat) && Number.isFinite(x.lng));
 }
 // Resultados propios: zonas y tiendas del sistema que coinciden (precisos y sin depender de internet)
@@ -1039,7 +1067,22 @@ function mostrarResultados(box, items, q, nota, alElegir) {
     alElegir(items[Number(b.dataset.i)]);
   };
 }
-function elegirResultado(r, marcar) { map.flyTo([r.lat, r.lng], 17); if (marcar) marcarPunto(r.lat, r.lng, r.titulo); }
+// Contorno del área elegida (si OpenStreetMap lo tiene): no intercepta clics, así que se puede marcar un punto dentro.
+let contornoLayer = null;
+function borrarContorno() { if (contornoLayer) { map.removeLayer(contornoLayer); contornoLayer = null; } }
+function dibujarContorno(g) {
+  borrarContorno();
+  if (!g) return false;
+  contornoLayer = L.geoJSON(g, { style: { color: '#1a73e8', weight: 2, fillColor: '#1a73e8', fillOpacity: 0.08 }, interactive: false }).addTo(map);
+  const b = contornoLayer.getBounds();
+  if (b && b.isValid()) { map.fitBounds(b.pad ? b.pad(0.1) : b); return true; }
+  return false;
+}
+function elegirResultado(r, marcar) {
+  if (marcar) marcarPunto(r.lat, r.lng, r.titulo, r.contorno ? 'Contorno aproximado de OpenStreetMap' : '');
+  const conContorno = marcar && r.contorno && dibujarContorno(r.contorno);
+  if (!conContorno) map.flyTo([r.lat, r.lng], 17);
+}
 
 // Coordenadas o enlaces: al instante. Un nombre: primero el sistema (zonas y tiendas) y luego OpenStreetMap, con varios resultados para elegir.
 async function buscar(q, { box, marcar, btn }) {
@@ -1050,6 +1093,7 @@ async function buscar(q, { box, marcar, btn }) {
     if (marcar) marcarPunto(directo.lat, directo.lng);
     return;
   }
+  q = q.slice(0, 200);                                  // un nombre de lugar no necesita más
   if (geoBusy) return;
   geoBusy = true; if (btn) $(btn).disabled = true;
   try {
@@ -1078,10 +1122,11 @@ async function buscarLugar() {            // búsqueda mientras se ubica un punt
 // ---------- Como Google Maps: marcar un punto y ver su latitud y longitud ----------
 let consultaMarker = null;
 const fmt6 = (n) => Number(n).toFixed(6);
-function marcarPunto(lat, lng, etiqueta) {
+function marcarPunto(lat, lng, etiqueta, nota) {
+  borrarContorno();
   if (consultaMarker) map.removeLayer(consultaMarker);
   const m = L.marker([lat, lng], { icon: dotIcon('consulta') }).addTo(map);
-  m.bindPopup(`<div class="pop-title">${esc(etiqueta || 'Punto en el mapa')}</div><div class="pop-row mono">${fmt6(lat)}, ${fmt6(lng)}</div>
+  m.bindPopup(`<div class="pop-title">${esc(etiqueta || 'Punto en el mapa')}</div>${nota ? `<div class="pop-row">${esc(nota)}</div>` : ''}<div class="pop-row mono">${fmt6(lat)}, ${fmt6(lng)}</div>
     <div class="pop-row"><button class="mini" data-act="copy" data-lat="${fmt6(lat)}" data-lng="${fmt6(lng)}">Copiar lat/lng</button> <button class="mini" data-act="quitar-punto">Quitar</button></div>`);
   m.openPopup(); consultaMarker = m;
 }
@@ -1249,8 +1294,10 @@ function resumenTiendasHtml(d, avisos) {
 
 async function revisarTiendas() {
   $('tiImpError').textContent = ''; $('tiImpPreview').innerHTML = ''; $('tiImpConfirm').hidden = true; pendingTiendas = null;
+  if ($('tiImpText').value.length > 400000) { $('tiImpError').textContent = 'El texto pegado es demasiado grande. Divide la lista en partes.'; return; }
   const r = parseTiendas($('tiImpText').value);
   if (r.error) { $('tiImpError').textContent = r.error; return; }
+  if (r.filas.length > 3000) { $('tiImpError').textContent = 'La lista tiene más de 3000 filas. Divídela en partes.'; return; }
   if (!r.filas.length) { $('tiImpError').textContent = 'No encontré ninguna tienda con nombre.'; $('tiImpPreview').innerHTML = r.avisos.length ? `<div class="warnbox">${r.avisos.map(esc).join('<br>')}</div>` : ''; return; }
   pendingTiendas = r.filas;
   const { data, error } = await db.rpc('importar_tiendas', { filas: pendingTiendas, solo_simular: true });
@@ -1295,7 +1342,7 @@ function renderCapas() {
     <div class="crow" data-cid="${c.id}">
       <input type="checkbox" id="cap${c.id}" data-capa="${c.id}" ${capasOn.has(c.id) ? 'checked' : ''}>
       <div class="cinfo">
-        <label class="cname" for="cap${c.id}"><span class="swatch" style="background:${esc(c.color)}"></span>${esc(c.nombre)}${c.tecnologia ? `<span class="tag">${esc(c.tecnologia)}</span>` : ''}${c.solo_personal ? '<span class="tag">Solo personal</span>' : ''}</label>
+        <label class="cname" for="cap${c.id}"><span class="swatch" style="background:${colorSeguro(c.color)}"></span>${esc(c.nombre)}${c.tecnologia ? `<span class="tag">${esc(c.tecnologia)}</span>` : ''}${c.solo_personal ? '<span class="tag">Solo personal</span>' : ''}</label>
         <div class="csub">${c.elementos} figura${c.elementos === 1 ? '' : 's'}</div>
       </div>
       ${role === 'admin' ? '<button class="mini danger" data-cdel="1">Eliminar</button>' : ''}
@@ -1313,7 +1360,7 @@ async function toggleCapa(id, on) {
     if (error) { capasOn.delete(id); renderCapas(); return toast('No se pudo cargar la capa: ' + error.message); }
     if (!capasOn.has(id)) return;                      // la apagaron mientras cargaba
     lyr = L.geoJSON(data.geojson, {
-      style: { color: c.color, weight: 1, fillColor: c.color, fillOpacity: 0.3 },
+      style: { color: colorSeguro(c.color), weight: 1, fillColor: colorSeguro(c.color), fillOpacity: 0.3 },
       onEachFeature: (f, l) => l.bindTooltip(esc(f.properties?.name || f.properties?.nombre || f.properties?.NAME || c.nombre), { sticky: true }),
     });
     capaLayers.set(id, lyr); primera = true;
@@ -1345,6 +1392,7 @@ function validarGeoJSON(obj) {
     return { ok: false, error: 'La latitud y la longitud parecen estar invertidas: GeoJSON usa el orden [longitud, latitud]. Corrígelo y vuelve a subirlo.' };
   if (!par || !(Math.abs(par[0]) <= 180 && Math.abs(par[1]) <= 90))
     return { ok: false, error: 'Las coordenadas no parecen estar en longitud/latitud (WGS84). Si vienen en metros (UTM), conviértelas a WGS84 (EPSG:4326) antes de subirlas.' };
+  if (geoms.length > 20000) return { ok: false, error: 'El archivo tiene demasiadas figuras (máximo 20000). Simplifícalo antes de subirlo.' };
   return { ok: true, elementos: geoms.length, fueraDeGT: !enGuatemala(par[1], par[0]) };   // GeoJSON ordena [longitud, latitud]
 }
 
@@ -1368,7 +1416,7 @@ async function guardarCapa() {
     $('capaModal').hidden = true; toast('Capa subida'); loadCapas();
   } finally { $('caSave').disabled = false; }
 }
-$('cAddBtn').onclick = () => { ['caNombre', 'caTec'].forEach(i => $(i).value = ''); $('caFile').value = ''; $('caPriv').checked = false; $('caError').textContent = ''; $('capaModal').hidden = false; };
+$('cAddBtn').onclick = () => { ['caNombre', 'caTec'].forEach(i => $(i).value = ''); $('caFile').value = ''; $('caPriv').checked = true; $('caError').textContent = ''; $('capaModal').hidden = false; };   // una capa nueva nace privada; el administrador decide si la hace pública
 $('caCancel').onclick = () => $('capaModal').hidden = true;
 $('caSave').onclick = guardarCapa;
 
