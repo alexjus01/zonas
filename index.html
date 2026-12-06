@@ -387,7 +387,7 @@ if (window.top !== window.self) { document.documentElement.style.display = 'none
 const SUPABASE_URL = 'https://ivstasvfatnybsfszrcw.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml2c3Rhc3ZmYXRueWJzZnN6cmN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNzQ5MjYsImV4cCI6MjEwNTc1MDkyNn0.cq2OVXpgkeFVaIwWd30nE-xqc-M37x-dJTbVO-oZDMU';
 
-// Edge Functions
+// Nombre con el que publicaste la función de usuarios en Supabase (Edge Functions)
 const FUNCION_USUARIOS = 'smooth-handler';
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -395,6 +395,10 @@ const $ = (id) => document.getElementById(id);
 const LABEL = { afectada: 'Afectada', revision: 'En revisión', resuelta: 'Resuelta' };
 // Valores que se usan dentro de atributos HTML: solo pasan los conocidos (el escape de texto no basta en estos lugares).
 const estadoSeguro = (e) => (e in LABEL && Object.prototype.hasOwnProperty.call(LABEL, e)) ? e : 'afectada';
+// Prioridad al dibujar pines: una zona afectada nunca queda tapada por una resuelta que esté en el mismo punto.
+const PRIORIDAD_PIN = { afectada: 1000, revision: 500, resuelta: 0 };
+// Veces que una zona volvió a caerse después de resolverse (solo cifras: nunca texto de la base de datos).
+const reincText = (z) => { const n = Math.floor(Number(z.reincidencias)); return Number.isFinite(n) && n > 0 ? ` · ↻ reabierta ${n} ${n === 1 ? 'vez' : 'veces'}` : ''; };
 const colorSeguro = (c) => /^#[0-9a-fA-F]{6}$/.test(String(c)) ? String(c) : '#1F6F78';
 // Contraseñas: la misma regla que aplica la función del servidor (10 a 128 caracteres, con letra y número).
 const claveValida = (p) => typeof p === 'string' && p.length >= 10 && p.length <= 128 && /[A-Za-z]/.test(p) && /\d/.test(p);
@@ -512,7 +516,7 @@ async function loadZones(fit) {
   const full = puedeVerCeldas();   // quien puede ver celdas lee la tabla completa; los demás, la vista pública
   const { data, error } = q
     ? await db.rpc(full ? 'buscar_zonas' : 'buscar_zonas_publicas', { termino: q })
-    : await db.from(full ? 'zones' : 'zonas_publicas').select('*').order('created_at', { ascending: false });
+    : await db.from(full ? 'zones' : 'zonas_publicas').select('*').order('fecha_reporte', { ascending: false }).order('updated_at', { ascending: false });
   if (my !== reqId) return; // llegó una respuesta más nueva, ignorar esta
   if (error) { toast('No se pudo cargar: ' + error.message); return; }
   zones = data;
@@ -537,7 +541,7 @@ function render(fit) {
   $('list').innerHTML = shown.length ? shown.map(z => `
     <div class="card" data-id="${z.id}">
       <div class="card-top">
-        <div><div class="place">${esc(z.lugar)}</div><div class="sub">${esc(z.departamento)}${z.celda ? ` · Celda <span class="mono">${esc(z.celda)}</span>` : ''}</div></div>
+        <div><div class="place">${esc(z.lugar)}</div><div class="sub">${esc(z.departamento)}${z.celda ? ` · Celda <span class="mono">${esc(z.celda)}</span>` : ''}${reincText(z)}</div></div>
         <span class="badge ${estadoSeguro(z.estado)}">${LABEL[estadoSeguro(z.estado)]}</span>
       </div>
       ${z.referencia ? `<div class="ref">📍 ${esc(z.referencia)}</div>` : ''}
@@ -554,9 +558,9 @@ function render(fit) {
   gZonas.clearLayers(); markers.clear();
   const conUbicacion = zones.filter(placed);
   conUbicacion.forEach(z => {
-    const m = L.marker([z.lat, z.lng], { icon: dotIcon(estadoSeguro(z.estado)) }).addTo(gZonas);
+    const m = L.marker([z.lat, z.lng], { icon: dotIcon(estadoSeguro(z.estado)), zIndexOffset: PRIORIDAD_PIN[estadoSeguro(z.estado)] }).addTo(gZonas);
     m.bindPopup(`<div class="pop-title">${esc(z.lugar)}</div>
-      <div class="pop-row">${esc(z.departamento)}${z.celda ? ` · Celda ${esc(z.celda)}` : ''}</div>
+      <div class="pop-row">${esc(z.departamento)}${z.celda ? ` · Celda ${esc(z.celda)}` : ''}${reincText(z)}</div>
       ${z.referencia ? `<div class="pop-row">📍 ${esc(z.referencia)}</div>` : ''}
       <div class="pop-row"><span class="badge ${estadoSeguro(z.estado)}">${LABEL[estadoSeguro(z.estado)]}</span></div>
       <div class="pop-row"><button class="mini" data-act="copy" data-lat="${z.lat}" data-lng="${z.lng}">Copiar ${z.lat.toFixed(5)}, ${z.lng.toFixed(5)}</button></div>`);
@@ -712,6 +716,7 @@ function summaryHtml(d, avisos) {
   return `<ul class="sum">
     ${li(d.celdas_unicas, 'celdas únicas en el reporte' + (d.repetidas_en_reporte ? ` (${d.repetidas_en_reporte} repetidas, se ignoran)` : ''))}
     ${li(d.ya_activas, 'ya estaban activas (no se tocan)')}
+    ${d.reabiertas ? li(d.reabiertas, 'resueltas que volvieron a caerse → se reabren (no se duplican)') : ''}
     ${li(d.nuevas, 'nuevas por registrar' + (d.nuevas ? ` — ${d.con_ubicacion} ya ubicadas, ${d.sin_ubicar} por ubicar` : ''))}
     ${$('impClose').checked ? li(d.cerradas, 'activas que ya no aparecen → pasarán a Resuelta') : ''}
   </ul>${avisos.length ? `<div class="warnbox"><b>Revisar (estas filas no se importarán):</b><br>${avisos.map(esc).join('<br>')}</div>` : ''}`;
@@ -731,8 +736,8 @@ $('impReview').onclick = async () => {
   const { data, error } = await runImport(true);
   if (error) { pendingRows = null; $('impError').textContent = 'No se pudo revisar: ' + error.message; return; }
   $('impPreview').innerHTML = summaryHtml(data, avisos);
-  $('impConfirm').hidden = !(data.nuevas || data.cerradas);
-  if (!data.nuevas && !data.cerradas) toast('No hay nada nuevo que importar');
+  $('impConfirm').hidden = !(data.nuevas || data.cerradas || data.reabiertas);
+  if (!data.nuevas && !data.cerradas && !data.reabiertas) toast('No hay nada nuevo que importar');
 };
 
 $('impConfirm').onclick = async () => {
@@ -740,7 +745,7 @@ $('impConfirm').onclick = async () => {
   const { data, error } = await runImport(false);
   if (error) { $('impError').textContent = 'No se pudo importar: ' + error.message; return; }
   $('importModal').hidden = true;
-  toast(`Importado: ${data.nuevas} nuevas${data.cerradas ? `, ${data.cerradas} resueltas` : ''}`);
+  toast(`Importado: ${data.nuevas} nuevas${data.reabiertas ? `, ${data.reabiertas} reabiertas` : ''}${data.cerradas ? `, ${data.cerradas} resueltas` : ''}`);
   loadZones(true);
 };
 
