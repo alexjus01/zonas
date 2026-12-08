@@ -136,6 +136,9 @@
   .res-link { display:block; padding:9px 12px; font-size:12px; color:var(--accent); font-weight:500; }
   .dot.consulta { background:#1a73e8; }
   .desc { white-space:pre-line; }
+.chk { display:flex; align-items:center; gap:7px; margin:0 16px 8px; font-size:12px; color:var(--ink-dim); cursor:pointer; }
+.hr.on { color:var(--resuelta); font-weight:600; }
+.hr.off { color:var(--ink-dim); font-weight:600; }
   .online { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--resuelta); margin-right:6px; }
   .dot.tienda { background:var(--accent-ink); border-radius:4px; transform:rotate(45deg); }
   .hint { flex-wrap:wrap; justify-content:center; max-width:calc(100% - 28px); }
@@ -192,9 +195,11 @@
         <button id="tSearchClear" aria-label="Limpiar búsqueda" hidden>&times;</button>
       </div>
       <div class="count" id="tCount"></div>
+      <label class="chk" id="tOpenWrap" hidden><input type="checkbox" id="tOpenNow"> Solo abiertas ahora (hora de Guatemala)</label>
       <div class="staff-actions" id="tStaffActions" hidden>
         <button class="btn primary" id="tAddBtn">+ Agregar tienda</button>
         <button class="btn" id="tImportBtn">Importar lista</button>
+        <button class="btn" id="tHorBtn">Importar horarios</button>
       </div>
       <button class="chip" id="tUnplacedChip" hidden></button>
       <div class="list" id="tList"></div>
@@ -343,6 +348,19 @@
   </div>
 </div>
 
+<!-- Tiendas: importar los horarios del mes -->
+<div class="overlay" id="horModal" hidden>
+  <div class="modal wide">
+    <h2>Importar horarios del mes</h2>
+    <p class="help">Copia desde Excel <b>desde la fila de encabezados</b> (la que dice REGIÓN, TIENDA y los días de la semana; si puedes, incluye también la fila con los números de día) hasta la última tienda, y pégalo aquí. Cada celda puede ser un horario (08:30 a 17:30) o CERRADO. Las tiendas se reconocen por su nombre. La columna REGIÓN no se guarda.</p>
+    <div class="row"><div class="field"><label for="hoMes">Mes del horario</label><input id="hoMes" type="month" placeholder="AAAA-MM"></div></div>
+    <div class="field"><label for="hoText">Horarios</label><textarea id="hoText" rows="8" placeholder="REGIÓN&#9;TIENDA&#9;Martes&#9;Miércoles"></textarea></div>
+    <div id="hoPreview"></div>
+    <div class="error" id="hoError"></div>
+    <div class="modal-actions"><button class="btn" id="hoCancel">Cancelar</button><button class="btn" id="hoReview">Revisar</button><button class="btn primary" id="hoConfirm" hidden>Confirmar</button></div>
+  </div>
+</div>
+
 <!-- Cobertura: subir capa -->
 <div class="overlay" id="capaModal" hidden>
   <div class="modal">
@@ -387,7 +405,6 @@ if (window.top !== window.self) { document.documentElement.style.display = 'none
 const SUPABASE_URL = 'https://ivstasvfatnybsfszrcw.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml2c3Rhc3ZmYXRueWJzZnN6cmN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNzQ5MjYsImV4cCI6MjEwNTc1MDkyNn0.cq2OVXpgkeFVaIwWd30nE-xqc-M37x-dJTbVO-oZDMU';
 
-// Nombre con el que publicaste la función de usuarios en Supabase (Edge Functions)
 const FUNCION_USUARIOS = 'smooth-handler';
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -1152,28 +1169,78 @@ $('geoInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') buscar
 let tiendas = [], tSearch = '', tOnlyUnplaced = false, editingTiendaId = null, pendingTiendas = null;
 const tMarkers = new Map();
 
+// ---------- Horarios diarios de las tiendas (hora de Guatemala) ----------
+const ZONA_HORARIA = 'America/Guatemala';
+let horarios = new Map(), horariosDia = null, pendingHorarios = null;
+let reloj = () => new Date();
+// Fecha y minutos del día en Guatemala, sin importar la zona horaria del dispositivo.
+function ahoraGT(d) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: ZONA_HORARIA, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d || new Date()).map(x => [x.type, x.value]));
+  return { fecha: `${p.year}-${p.month}-${p.day}`, min: Number(p.hour) * 60 + Number(p.minute) };
+}
+const sumarDias = (fecha, n) => { const d = new Date(fecha + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const hhmm = (v) => { const m = /^(\d{2}):(\d{2})/.exec(String(v ?? '')); return m ? `${m[1]}:${m[2]}` : ''; };
+const aMin = (v) => { const m = /^(\d{2}):(\d{2})/.exec(String(v ?? '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+async function loadHorarios() {
+  const hoy = ahoraGT(reloj()).fecha;
+  const { data, error } = await db.from('tienda_horarios').select('*').in('fecha', [hoy, sumarDias(hoy, 1)]);
+  if (error) { horarios = new Map(); horariosDia = null; return; }   // sin la migración 11 la lista sigue mostrando el horario de texto
+  horarios = new Map((data || []).map(h => [`${h.tienda_id}|${String(h.fecha).slice(0, 10)}`, h]));
+  horariosDia = hoy;
+}
+// Horario de hoy y de mañana de una tienda, y si está abierta ahora. Devuelve null si no hay horario cargado.
+function horarioTienda(t, ahora) {
+  // Una fila con horas ilegibles se ignora: es preferible no mostrar horario a mostrar uno sin sentido.
+  const valido = (h) => h && (h.cerrado === true || (aMin(h.abre) !== null && aMin(h.cierra) !== null && aMin(h.cierra) > aMin(h.abre)));
+  const hoy0 = horarios.get(`${t.id}|${ahora.fecha}`), man0 = horarios.get(`${t.id}|${sumarDias(ahora.fecha, 1)}`);
+  const hoy = valido(hoy0) ? hoy0 : undefined, man = valido(man0) ? man0 : undefined;
+  if (!hoy && !man) return null;
+  const rango = (h) => h ? (h.cerrado ? 'cerrado' : `${hhmm(h.abre)}–${hhmm(h.cierra)}`) : null;
+  let estado = null;
+  if (hoy && hoy.cerrado) estado = { abierta: false, texto: 'Cerrado hoy' };
+  else if (hoy) {
+    const a = aMin(hoy.abre), c = aMin(hoy.cierra);
+    if (a !== null && c !== null) estado = ahora.min < a ? { abierta: false, texto: `Abre a las ${hhmm(hoy.abre)}` }
+      : ahora.min < c ? { abierta: true, texto: `Abierta · cierra a las ${hhmm(hoy.cierra)}` } : { abierta: false, texto: `Cerró a las ${hhmm(hoy.cierra)}` };
+  }
+  return { hoy: hoy && !hoy.cerrado ? rango(hoy) : null, manana: rango(man), estado };
+}
+// Línea de horario lista para mostrar (solo cifras y frases fijas: nada que venga como texto de la base de datos).
+function horarioLinea(t, ahora) {
+  const h = horarioTienda(t, ahora); if (!h) return '';
+  const partes = [];
+  if (h.hoy) partes.push(`Hoy ${h.hoy}`);
+  if (h.estado) partes.push(`<span class="hr ${h.estado.abierta ? 'on' : 'off'}">${h.estado.texto}</span>`);
+  if (h.manana) partes.push(`Mañana ${h.manana}`);
+  return partes.length ? '🕒 ' + partes.join(' · ') : '';
+}
+
 async function loadTiendas(fit) {
   const { data, error } = await db.from('tiendas').select('*').order('nombre', { ascending: true });
   if (error) { toast('No se pudieron cargar las tiendas: ' + error.message); return; }
-  tiendas = data; renderTiendas(fit);
+  tiendas = data; await loadHorarios(); renderTiendas(fit);
 }
 
 function renderTiendas(fit) {
   const staff = isStaff(), q = quitarTildes(tSearch);
   $('tStaffActions').hidden = !staff;
-  const visibles = tiendas.filter(t => !q || quitarTildes([t.nombre, t.direccion, t.departamento, t.descripcion].join(' ')).includes(q));
+  const ahora = ahoraGT(reloj());
+  $('tOpenWrap').hidden = !horarios.size;
+  const soloAbiertas = horarios.size > 0 && $('tOpenNow').checked;
+  const visibles = tiendas.filter(t => (!q || quitarTildes([t.nombre, t.direccion, t.departamento, t.descripcion].join(' ')).includes(q))
+    && (!soloAbiertas || horarioTienda(t, ahora)?.estado?.abierta === true));
   const sin = visibles.filter(t => !placed(t));
   if (!sin.length) tOnlyUnplaced = false;
   $('tUnplacedChip').hidden = !(staff && sin.length);
   $('tUnplacedChip').textContent = tOnlyUnplaced ? 'Ver todas las tiendas' : `${sin.length} sin ubicar en el mapa · ver solo esas`;
   const shown = tOnlyUnplaced ? sin : visibles;
-  $('tCount').textContent = `${visibles.length} tienda${visibles.length === 1 ? '' : 's'}` + (q ? ` para “${tSearch.trim()}”` : '');
+  $('tCount').textContent = `${visibles.length} tienda${visibles.length === 1 ? '' : 's'}` + (soloAbiertas ? ' abiertas ahora' : '') + (q ? ` para “${tSearch.trim()}”` : '');
 
   $('tList').innerHTML = shown.length ? shown.map(t => `
     <div class="card" data-tid="${t.id}">
       <div class="card-top"><div><div class="place">${esc(t.nombre)}</div>${t.departamento ? `<div class="sub">${esc(t.departamento)}</div>` : ''}</div></div>
       ${t.direccion ? `<div class="ref">📍 ${esc(t.direccion)}</div>` : ''}
-      ${(t.horario || t.telefono) ? `<div class="ref">${[t.horario && '🕒 ' + esc(t.horario), t.telefono && '📞 ' + esc(t.telefono)].filter(Boolean).join(' · ')}</div>` : ''}
+      ${(t.horario || t.telefono || horarioLinea(t, ahora)) ? `<div class="ref">${[horarioLinea(t, ahora) || (t.horario && '🕒 ' + esc(t.horario)), t.telefono && '📞 ' + esc(t.telefono)].filter(Boolean).join(' · ')}</div>` : ''}
       ${t.descripcion ? `<div class="ref desc">ℹ️ ${esc(t.descripcion)}</div>` : ''}
       <div class="coords mono">${placed(t) ? `${t.lat.toFixed(5)}, ${t.lng.toFixed(5)}` : 'Ubicación pendiente'}</div>
       <div class="actions">
@@ -1189,7 +1256,7 @@ function renderTiendas(fit) {
     const m = L.marker([t.lat, t.lng], { icon: dotIcon('tienda') }).addTo(gTiendas);
     m.bindPopup(`<div class="pop-title">${esc(t.nombre)}</div>
       ${t.direccion ? `<div class="pop-row">📍 ${esc(t.direccion)}</div>` : ''}
-      ${t.horario ? `<div class="pop-row">🕒 ${esc(t.horario)}</div>` : ''}
+      ${horarioLinea(t, ahora) ? `<div class="pop-row">${horarioLinea(t, ahora)}</div>` : t.horario ? `<div class="pop-row">🕒 ${esc(t.horario)}</div>` : ''}
       ${t.descripcion ? `<div class="pop-row desc">ℹ️ ${esc(t.descripcion)}</div>` : ''}
       ${t.telefono ? `<div class="pop-row">📞 ${esc(t.telefono)}</div>` : ''}
       <div class="pop-row"><button class="mini" data-act="copy" data-lat="${t.lat}" data-lng="${t.lng}">Copiar ${t.lat.toFixed(5)}, ${t.lng.toFixed(5)}</button></div>`);
@@ -1325,6 +1392,136 @@ $('tiImpCancel').onclick = () => $('tiImportModal').hidden = true;
 $('tiImpText').addEventListener('input', () => { pendingTiendas = null; $('tiImpConfirm').hidden = true; $('tiImpPreview').innerHTML = ''; });
 $('tiImpReview').onclick = revisarTiendas;
 $('tiImpConfirm').onclick = confirmarTiendas;
+
+// ---------- Importar horarios del mes (Excel: REGIÓN, TIENDA y una columna por día) ----------
+const SEMANA_JS = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
+const MESES_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+// Una celda del Excel: "CERRADO", "08:30 a 17:30", "09:00 A 18:00", "9 a 18", "9:00 am a 6:00 pm"…
+function parseCeldaHorario(raw) {
+  const t = quitarTildes(raw);
+  if (/^(cerrad[oa]|no abre|descanso|libre|feriado)$/.test(t)) return { cerrado: true };
+  const T = '(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm|a\\.m\\.|p\\.m\\.)?';
+  const m = new RegExp(`^${T}\\s*(?:a|al|hasta|-|–|—)\\s*${T}\\s*(?:hrs?\\.?|h)?$`).exec(t);
+  if (!m) return null;
+  const hora = (h, mi, ap) => { let x = Number(h); const n = mi ? Number(mi) : 0;
+    if (ap && /^p/.test(ap) && x < 12) x += 12; if (ap && /^a/.test(ap) && x === 12) x = 0;
+    return x > 23 || n > 59 ? null : x * 60 + n; };
+  const a = hora(m[1], m[2], m[3]), c = hora(m[4], m[5], m[6]);
+  if (a === null || c === null || c <= a) return null;
+  const f = (x) => `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
+  return { cerrado: false, abre: f(a), cierra: f(c) };
+}
+function parseHorarios(texto, anio, mes) {
+  const avisos = [], filas = [], vistas = new Set(), nombres = [], mesTxt = `${MESES_ES[mes - 1]} de ${anio}`;
+  const lineas = String(texto).replace(/\r/g, '').split('\n').map(l => l.split('\t'));
+  let rDias = -1, rSemana = -1;
+  for (let i = 0; i < Math.min(lineas.length, 12); i++) {
+    const cs = lineas[i].slice(2).map(c => String(c).trim());
+    if (rDias < 0 && cs.filter(c => /^\d{1,2}$/.test(c)).length >= 3) rDias = i;
+    if (rSemana < 0 && cs.filter(c => SEMANA_JS.includes(quitarTildes(c))).length >= 3) rSemana = i;
+  }
+  if (rDias < 0 && rSemana < 0) return { error: 'No encontré la fila de encabezados con los días (1, 2, 3… o Martes, Miércoles…). Copia desde la fila de encabezados, incluyendo REGIÓN y TIENDA.' };
+  const ultimoEnc = Math.max(rDias, rSemana), nDias = new Date(Date.UTC(anio, mes, 0)).getUTCDate();
+  const ancho = Math.max(...lineas.slice(0, ultimoEnc + 1).map(l => l.length));
+  const validas = []; let conSemana = 0, incoherentes = 0, ejemplo = '';
+  for (let c = 2; c < ancho; c++) {
+    const num = rDias >= 0 ? String(lineas[rDias][c] ?? '').trim() : String(c - 1);
+    if (!/^\d{1,2}$/.test(num)) continue;
+    const dia = Number(num), sem = rSemana >= 0 ? quitarTildes(String(lineas[rSemana][c] ?? '')) : '';
+    if (dia < 1) continue;
+    if (dia > nDias) { avisos.push(`El Excel trae el día ${dia}, pero ${MESES_ES[mes - 1]} solo tiene ${nDias} días: esa columna se ignora.`); continue; }
+    if (SEMANA_JS.includes(sem)) { conSemana++; const esperado = SEMANA_JS[new Date(Date.UTC(anio, mes - 1, dia)).getUTCDay()];
+      if (esperado !== sem) { incoherentes++; if (!ejemplo) ejemplo = `el día ${dia} dice «${sem}» y en ${mesTxt} es ${esperado}`; } }
+    validas.push({ c, dia });
+  }
+  if (!validas.length) return { error: 'No encontré columnas de días válidas.' };
+  if (conSemana && incoherentes >= Math.max(1, Math.ceil(conSemana / 2))) return { error: `Los días de la semana del Excel no coinciden con ${mesTxt} (${ejemplo}). Revisa el mes elegido.` };
+  if (incoherentes) avisos.push(`${incoherentes} columna(s) tienen un día de la semana que no coincide con ${mesTxt}: revísalas.`);
+  let celdasMalas = 0;
+  for (let r = ultimoEnc + 1; r < lineas.length; r++) {
+    const cs = lineas[r], nombre = String(cs[1] ?? '').trim().replace(/\s+/g, ' ');
+    if (!nombre || quitarTildes(nombre) === 'tienda') continue;
+    const clave = quitarTildes(nombre);
+    if (vistas.has(clave)) { avisos.push(`La tienda «${nombre}» aparece más de una vez: se usa solo la primera.`); continue; }
+    vistas.add(clave); nombres.push(nombre);
+    for (const k of validas) {
+      const raw = String(cs[k.c] ?? '').trim(); if (!raw) continue;
+      const v = parseCeldaHorario(raw);
+      if (!v) { celdasMalas++; if (celdasMalas <= 25) avisos.push(`${nombre}, día ${k.dia}: «${raw.slice(0, 30)}» no se entiende; se omite.`); continue; }
+      filas.push({ tienda: nombre, fecha: `${anio}-${String(mes).padStart(2, '0')}-${String(k.dia).padStart(2, '0')}`, ...v });
+    }
+  }
+  if (celdasMalas > 25) avisos.push(`…y ${celdasMalas - 25} celdas más que no se entienden.`);
+  return { filas, nombres, avisos };
+}
+// Nombres parecidos, para ayudar a corregir una tienda que no coincide
+function sugerirTiendas(nombre, lista) {
+  const toks = (x) => quitarTildes(x).split(/[^a-z0-9]+/).filter(w => w.length > 2), mios = toks(nombre), n = quitarTildes(nombre);
+  return lista.map(t => { const k = quitarTildes(t.nombre); return { nombre: t.nombre, puntos: toks(t.nombre).filter(w => mios.includes(w)).length + ((k.includes(n) || n.includes(k)) ? 2 : 0) }; })
+    .filter(x => x.puntos > 0).sort((a, b) => b.puntos - a.puntos).slice(0, 2).map(x => x.nombre);
+}
+function emparejarHorarios(parsed, lista) {
+  const porNombre = new Map();
+  lista.forEach(t => { const k = quitarTildes(t.nombre); porNombre.set(k, [...(porNombre.get(k) || []), t]); });
+  const ids = new Map(), sin = [];
+  for (const nombre of parsed.nombres) {
+    const c = porNombre.get(quitarTildes(nombre));
+    if (c && c.length === 1) ids.set(nombre, c[0].id);
+    else sin.push({ nombre, varias: !!(c && c.length > 1), sugerencias: c && c.length > 1 ? c.map(t => t.nombre + (t.direccion ? ` (${t.direccion})` : '')) : sugerirTiendas(nombre, lista) });
+  }
+  const filas = parsed.filas.filter(f => ids.has(f.tienda)).map(f => f.cerrado ? { tienda_id: ids.get(f.tienda), fecha: f.fecha, cerrado: true } : { tienda_id: ids.get(f.tienda), fecha: f.fecha, cerrado: false, abre: f.abre, cierra: f.cierra });
+  return { filas, reconocidas: ids.size, sin };
+}
+function resumenHorariosHtml(parsed, r, d) {
+  const li = (n, t) => `<li><b>${n}</b> ${t}</li>`, cerr = r.filas.filter(f => f.cerrado).length;
+  const sinTxt = r.sin.map(s => esc(s.nombre) + (s.varias ? ` → hay varias tiendas con ese nombre: ${s.sugerencias.map(esc).join(' / ')}` : s.sugerencias.length ? ` → ¿quizá «${s.sugerencias.map(esc).join('» o «')}»?` : '')).join('<br>');
+  return `<ul class="sum">
+    ${li(r.reconocidas, `tienda${r.reconocidas === 1 ? '' : 's'} del Excel reconocida${r.reconocidas === 1 ? '' : 's'} en el sistema`)}
+    ${li(d.validas, `días con horario (${cerr} de ellos cerrados): ${d.nuevas} nuevos y ${d.actualizadas} que reemplazan un horario anterior`)}
+    ${d.rechazadas ? li(d.rechazadas, 'filas que el servidor no aceptó (fecha fuera de rango o tienda desconocida)') : ''}
+    ${r.sin.length ? li(r.sin.length, `tienda${r.sin.length === 1 ? '' : 's'} del Excel sin coincidencia (no se importan)`) : ''}
+  </ul>${r.sin.length ? `<div class="warnbox"><b>Sin coincidencia con una tienda del sistema:</b><br>${sinTxt}<br><i>Renombra la tienda en el sistema para que se llame igual que en el Excel (o créala) y vuelve a revisar.</i></div>` : ''}${parsed.avisos.length ? `<div class="warnbox"><b>Revisar:</b><br>${parsed.avisos.map(esc).join('<br>')}</div>` : ''}`;
+}
+async function revisarHorarios() {
+  $('hoError').textContent = ''; $('hoPreview').innerHTML = ''; $('hoConfirm').hidden = true; pendingHorarios = null;
+  if ($('hoText').value.length > 400000) { $('hoError').textContent = 'El texto pegado es demasiado grande. Divídelo en partes.'; return; }
+  const m = /^(\d{4})-(\d{2})$/.exec($('hoMes').value);
+  if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) { $('hoError').textContent = 'Elige el mes al que corresponde el horario (formato AAAA-MM).'; return; }
+  const parsed = parseHorarios($('hoText').value, Number(m[1]), Number(m[2]));
+  if (parsed.error) { $('hoError').textContent = parsed.error; return; }
+  if (!tiendas.length) { $('hoError').textContent = 'No hay tiendas en el sistema. Primero importa o agrega las tiendas.'; return; }
+  const r = emparejarHorarios(parsed, tiendas);
+  if (r.filas.length > 8000) { $('hoError').textContent = 'Son más de 8000 filas de horario. Divide el Excel en partes.'; return; }
+  if (!r.filas.length) { $('hoError').textContent = 'Ninguna tienda del Excel coincide con una del sistema.'; $('hoPreview').innerHTML = resumenHorariosHtml(parsed, r, { validas: 0, nuevas: 0, actualizadas: 0, rechazadas: 0 }); return; }
+  pendingHorarios = r.filas;
+  const { data, error } = await db.rpc('importar_horarios', { filas: pendingHorarios, solo_simular: true });
+  if (error) { pendingHorarios = null; $('hoError').textContent = 'No se pudo revisar: ' + error.message; return; }
+  $('hoPreview').innerHTML = resumenHorariosHtml(parsed, r, data);
+  $('hoConfirm').hidden = !data.validas;
+}
+async function confirmarHorarios() {
+  if (!pendingHorarios) return;
+  const { data, error } = await db.rpc('importar_horarios', { filas: pendingHorarios, solo_simular: false });
+  if (error) { $('hoError').textContent = 'No se pudo importar: ' + error.message; return; }
+  $('horModal').hidden = true; pendingHorarios = null;
+  toast(`Horarios guardados: ${data.nuevas} nuevos, ${data.actualizadas} actualizados`);
+  await loadHorarios(); renderTiendas(false);
+}
+$('tHorBtn').onclick = async () => {
+  if (!tiendas.length) await loadTiendas(false);
+  $('hoText').value = ''; $('hoMes').value = ahoraGT(reloj()).fecha.slice(0, 7); $('hoPreview').innerHTML = ''; $('hoError').textContent = '';
+  $('hoConfirm').hidden = true; pendingHorarios = null; $('horModal').hidden = false; $('hoText').focus();
+};
+$('hoCancel').onclick = () => $('horModal').hidden = true;
+const reiniciarHorarios = () => { pendingHorarios = null; $('hoConfirm').hidden = true; $('hoPreview').innerHTML = ''; };
+$('hoText').addEventListener('input', reiniciarHorarios);
+$('hoMes').addEventListener('change', reiniciarHorarios);
+$('hoReview').onclick = revisarHorarios;
+$('hoConfirm').onclick = confirmarHorarios;
+$('tOpenNow').addEventListener('change', () => renderTiendas(false));
+// Al cambiar el día en Guatemala, o al volver a la pestaña, se refresca "hoy" y "mañana".
+setInterval(() => { if (!document.hidden && horariosDia && horariosDia !== ahoraGT(reloj()).fecha && pestanaVisible('tiendas')) loadHorarios().then(() => renderTiendas(false)); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'tiendas') loadHorarios().then(() => renderTiendas(false)); });
 
 // ============================================================
 // COBERTURA (capas de polígonos GeoJSON; cada capa se enciende por separado)
