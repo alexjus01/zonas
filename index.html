@@ -403,7 +403,7 @@ if (window.top !== window.self) { document.documentElement.style.display = 'none
 // CONFIGURACIÓN
 // ============================================================
 const SUPABASE_URL = 'https://ivstasvfatnybsfszrcw.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml2c3Rhc3ZmYXRueWJzZnN6cmN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNzQ5MjYsImV4cCI6MjEwNTc1MDkyNn0.cq2OVXpgkeFVaIwWd30nE-xqc-M37x-dJTbVO-oZDMU';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml2c3Rhc3ZmYXRueWJzZnN6cmN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNzQ5MjYsImV4cCI6MjEwNTc1MDkyNn0.cq2OVXpgkeFVaIwWd30nE-xqc-M37x-dJTbVO-oZDMU';// Nombre con el que publicaste la función de usuarios en Supabase (Edge Functions)
 
 const FUNCION_USUARIOS = 'smooth-handler';
 
@@ -1399,7 +1399,10 @@ const MESES_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio'
 // Una celda del Excel: "CERRADO", "08:30 a 17:30", "09:00 A 18:00", "9 a 18", "9:00 am a 6:00 pm"…
 function parseCeldaHorario(raw) {
   const t = quitarTildes(raw);
-  if (/^(cerrad[oa]|no abre|descanso|libre|feriado)$/.test(t)) return { cerrado: true };
+  // Día cerrado: la palabra sola o con una nota ("CERRADO (inventario)"), o una frase que dice claramente que no hay atención.
+  // Si la celda trae cifras (horas) NO se toma como cerrada: podría ser un horario especial, y se avisa para revisarla.
+  if (!/\d/.test(t) && (/^(cerrad[oa]s?|descanso|libre|dia libre|feriado|asueto|sin atencion|no hay atencion)\b/.test(t)
+      || /\bno (se )?(abre|abren|atiende|atienden|atendera|atenderan|labora|laboran|opera|operan|trabaja|trabajan)\b/.test(t))) return { cerrado: true };
   const T = '(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm|a\\.m\\.|p\\.m\\.)?';
   const m = new RegExp(`^${T}\\s*(?:a|al|hasta|-|–|—)\\s*${T}\\s*(?:hrs?\\.?|h)?$`).exec(t);
   if (!m) return null;
@@ -1412,7 +1415,7 @@ function parseCeldaHorario(raw) {
   return { cerrado: false, abre: f(a), cierra: f(c) };
 }
 function parseHorarios(texto, anio, mes) {
-  const avisos = [], filas = [], vistas = new Set(), nombres = [], mesTxt = `${MESES_ES[mes - 1]} de ${anio}`;
+  const avisos = [], filas = [], vistas = new Set(), nombres = [], vacias = {}, mesTxt = `${MESES_ES[mes - 1]} de ${anio}`;
   const lineas = String(texto).replace(/\r/g, '').split('\n').map(l => l.split('\t'));
   let rDias = -1, rSemana = -1;
   for (let i = 0; i < Math.min(lineas.length, 12); i++) {
@@ -1444,15 +1447,19 @@ function parseHorarios(texto, anio, mes) {
     const clave = quitarTildes(nombre);
     if (vistas.has(clave)) { avisos.push(`La tienda «${nombre}» aparece más de una vez: se usa solo la primera.`); continue; }
     vistas.add(clave); nombres.push(nombre);
+    const blancos = []; let tuvo = false;
     for (const k of validas) {
-      const raw = String(cs[k.c] ?? '').trim(); if (!raw) continue;
+      const raw = String(cs[k.c] ?? '').trim();
+      if (!raw) { blancos.push(k.dia); continue; }
       const v = parseCeldaHorario(raw);
       if (!v) { celdasMalas++; if (celdasMalas <= 25) avisos.push(`${nombre}, día ${k.dia}: «${raw.slice(0, 30)}» no se entiende; se omite.`); continue; }
-      filas.push({ tienda: nombre, fecha: `${anio}-${String(mes).padStart(2, '0')}-${String(k.dia).padStart(2, '0')}`, ...v });
+      filas.push({ tienda: nombre, fecha: `${anio}-${String(mes).padStart(2, '0')}-${String(k.dia).padStart(2, '0')}`, ...v }); tuvo = true;
     }
+    if (!tuvo && blancos.length === validas.length) avisos.push(`«${nombre}» no tiene ningún horario en el Excel.`);
+    else blancos.forEach(d => (vacias[d] = vacias[d] || []).push(nombre));
   }
   if (celdasMalas > 25) avisos.push(`…y ${celdasMalas - 25} celdas más que no se entienden.`);
-  return { filas, nombres, avisos };
+  return { filas, nombres, avisos, vacias, mes };
 }
 // Nombres parecidos, para ayudar a corregir una tienda que no coincide
 function sugerirTiendas(nombre, lista) {
@@ -1470,17 +1477,20 @@ function emparejarHorarios(parsed, lista) {
     else sin.push({ nombre, varias: !!(c && c.length > 1), sugerencias: c && c.length > 1 ? c.map(t => t.nombre + (t.direccion ? ` (${t.direccion})` : '')) : sugerirTiendas(nombre, lista) });
   }
   const filas = parsed.filas.filter(f => ids.has(f.tienda)).map(f => f.cerrado ? { tienda_id: ids.get(f.tienda), fecha: f.fecha, cerrado: true } : { tienda_id: ids.get(f.tienda), fecha: f.fecha, cerrado: false, abre: f.abre, cierra: f.cierra });
-  return { filas, reconocidas: ids.size, sin };
+  return { filas, reconocidas: ids.size, nombresOk: [...ids.keys()], sin };
 }
 function resumenHorariosHtml(parsed, r, d) {
   const li = (n, t) => `<li><b>${n}</b> ${t}</li>`, cerr = r.filas.filter(f => f.cerrado).length;
   const sinTxt = r.sin.map(s => esc(s.nombre) + (s.varias ? ` → hay varias tiendas con ese nombre: ${s.sugerencias.map(esc).join(' / ')}` : s.sugerencias.length ? ` → ¿quizá «${s.sugerencias.map(esc).join('» o «')}»?` : '')).join('<br>');
+  const ok = new Set(r.nombresOk || []);
+  const dias = Object.keys(parsed.vacias || {}).map(Number).sort((a, b) => a - b).map(d => ({ d, n: parsed.vacias[d].filter(x => ok.has(x)) })).filter(x => x.n.length);
+  const vaciasHtml = dias.length ? `<div class="warnbox"><b>Días sin horario en el Excel (celda vacía):</b> esas tiendas no mostrarán horario ese día.<br>${dias.slice(0, 15).map(x => `${x.d} de ${MESES_ES[parsed.mes - 1]}: <b>${x.n.length}</b> tienda${x.n.length === 1 ? '' : 's'} (${x.n.slice(0, 6).map(esc).join(', ')}${x.n.length > 6 ? '…' : ''})`).join('<br>')}${dias.length > 15 ? `<br>…y ${dias.length - 15} días más` : ''}</div>` : '';
   return `<ul class="sum">
     ${li(r.reconocidas, `tienda${r.reconocidas === 1 ? '' : 's'} del Excel reconocida${r.reconocidas === 1 ? '' : 's'} en el sistema`)}
     ${li(d.validas, `días con horario (${cerr} de ellos cerrados): ${d.nuevas} nuevos y ${d.actualizadas} que reemplazan un horario anterior`)}
     ${d.rechazadas ? li(d.rechazadas, 'filas que el servidor no aceptó (fecha fuera de rango o tienda desconocida)') : ''}
     ${r.sin.length ? li(r.sin.length, `tienda${r.sin.length === 1 ? '' : 's'} del Excel sin coincidencia (no se importan)`) : ''}
-  </ul>${r.sin.length ? `<div class="warnbox"><b>Sin coincidencia con una tienda del sistema:</b><br>${sinTxt}<br><i>Renombra la tienda en el sistema para que se llame igual que en el Excel (o créala) y vuelve a revisar.</i></div>` : ''}${parsed.avisos.length ? `<div class="warnbox"><b>Revisar:</b><br>${parsed.avisos.map(esc).join('<br>')}</div>` : ''}`;
+  </ul>${r.sin.length ? `<div class="warnbox"><b>Sin coincidencia con una tienda del sistema:</b><br>${sinTxt}<br><i>Renombra la tienda en el sistema para que se llame igual que en el Excel (o créala) y vuelve a revisar.</i></div>` : ''}${vaciasHtml}${parsed.avisos.length ? `<div class="warnbox"><b>Revisar:</b><br>${parsed.avisos.map(esc).join('<br>')}</div>` : ''}`;
 }
 async function revisarHorarios() {
   $('hoError').textContent = ''; $('hoPreview').innerHTML = ''; $('hoConfirm').hidden = true; pendingHorarios = null;
